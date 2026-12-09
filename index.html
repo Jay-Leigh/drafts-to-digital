@@ -11264,7 +11264,8 @@
     }
     const moveOnOld = () => moveHost() === MOVE_OLD_HOST;
     const moveLocked = () => Date.now() >= Date.parse(MOVE_SWITCH_AT) - MOVE_LOCK_MS; // from 48 hours before the switch on, and after it
-    function moveDismissed() { try { return sessionStorage.getItem(MOVE_DISMISS_KEY) === '1'; } catch { return false; } }
+    let moveDismissedHere = false; // when sessionStorage is blocked the dismissal still holds for this page
+    function moveDismissed() { try { return moveDismissedHere || sessionStorage.getItem(MOVE_DISMISS_KEY) === '1'; } catch { return moveDismissedHere; } }
     const moveDateText = () => new Date(Date.parse(MOVE_SWITCH_AT)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' });
     const moveSyncOn = () => !!(state.driveSyncToken || syncKnownUser || state.driveSyncUser);
     let moveBusy = false;
@@ -11386,6 +11387,7 @@
       document.getElementById('btnMoveBackup').addEventListener('click', openMoveModal);
       document.getElementById('moveBannerClose').addEventListener('click', () => {
         if (moveLocked()) return;
+        moveDismissedHere = true;
         try { sessionStorage.setItem(MOVE_DISMISS_KEY, '1'); } catch { /* the banner returns on the next visit anyway */ }
         moveRefresh();
       });
