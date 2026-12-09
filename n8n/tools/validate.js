@@ -1,6 +1,8 @@
 // Structural validation + diff of v1/v2 against the live workflow.
 const fs = require('fs');
 const path = require('path');
+// the webhooks allow the app origin alone, or (the domain move) the old and the new origin
+const originOk = (o) => o === 'https://jay-leigh.github.io' || o === 'https://jay-leigh.github.io,https://studenttools.jelliapps.com';
 const live = JSON.parse(fs.readFileSync(path.join(__dirname, 'live.json'), 'utf8'));
 let failures = 0;
 let checks = 0;
@@ -221,7 +223,7 @@ validate('sth-workflow-v4-jobs.json', {
     // webhooks
     for (const [nm, p, mode] of [['Job Start Endpoint', 'sth-job-start', 'onReceived'], ['Job Endpoint', 'sth-job', 'lastNode']]) {
       const w = by.get(nm);
-      ok(w.type === 'n8n-nodes-base.webhook' && w.parameters.httpMethod === 'POST' && w.parameters.path === p && w.parameters.authentication === 'jwtAuth' && w.parameters.responseMode === mode && JSON.stringify(w.credentials) === JSON.stringify({ jwtAuth: { id: 'SELECT-STH-JWT', name: 'STH JWT' } }) && w.parameters.options.allowedOrigins === 'https://jay-leigh.github.io' && w.webhookId, `${nm}: POST ${p}, JWT with the STH JWT credential, ${mode}, CORS origin`);
+      ok(w.type === 'n8n-nodes-base.webhook' && w.parameters.httpMethod === 'POST' && w.parameters.path === p && w.parameters.authentication === 'jwtAuth' && w.parameters.responseMode === mode && JSON.stringify(w.credentials) === JSON.stringify({ jwtAuth: { id: 'SELECT-STH-JWT', name: 'STH JWT' } }) && originOk(w.parameters.options.allowedOrigins) && w.webhookId, `${nm}: POST ${p}, JWT with the STH JWT credential, ${mode}, CORS origin`);
     }
     ok(by.get('Job Start Endpoint').parameters.options.responseData === '{"ok":true,"accepted":true}', 'Job Start Endpoint answers {"ok":true,"accepted":true}');
     ok(wf.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook').length === 4, 'v4 webhooks: JWT, auth, job start, job');
@@ -446,8 +448,8 @@ validate('sth-workflow-v8-bundle.json', {
     const wh = wf.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook');
     ok(wh.length === 5, 'v8 has five webhooks (JWT, auth, job start, job, renew)');
     const re = by.get('Renew Endpoint');
-    ok(re.parameters.httpMethod === 'POST' && re.parameters.path === 'student-tools-renew' && re.parameters.authentication === 'jwtAuth' && re.parameters.responseMode === 'responseNode' && re.parameters.options.allowedOrigins === 'https://jay-leigh.github.io' && JSON.stringify(re.credentials) === JSON.stringify({ jwtAuth: { id: 'SELECT-STH-JWT', name: 'STH JWT' } }) && re.webhookId, 'Renew Endpoint: POST student-tools-renew, JWT Auth with the STH JWT credential, responseNode, the app origin');
-    ok(wh.filter((w) => w.parameters.options && w.parameters.options.allowedOrigins === 'https://jay-leigh.github.io').length === 5 || !!process.env.STH_EXTRA_ORIGIN, 'all five webhooks carry the app origin (the extra-origin step must find five)');
+    ok(re.parameters.httpMethod === 'POST' && re.parameters.path === 'student-tools-renew' && re.parameters.authentication === 'jwtAuth' && re.parameters.responseMode === 'responseNode' && originOk(re.parameters.options.allowedOrigins) && JSON.stringify(re.credentials) === JSON.stringify({ jwtAuth: { id: 'SELECT-STH-JWT', name: 'STH JWT' } }) && re.webhookId, 'Renew Endpoint: POST student-tools-renew, JWT Auth with the STH JWT credential, responseNode, the app origin');
+    ok(wh.filter((w) => w.parameters.options && originOk(w.parameters.options.allowedOrigins)).length === 5 || !!process.env.STH_EXTRA_ORIGIN, 'all five webhooks carry the app origin (the extra-origin step must find five)');
     ok(by.get('Renew Sign JWT').onError === 'continueRegularOutput' && JSON.stringify(by.get('Renew Sign JWT').credentials) === JSON.stringify(by.get('Auth Sign JWT').credentials), 'Renew Sign JWT: same credential as Auth Sign JWT, signing failure is handled (continueRegularOutput)');
     // every renew path ends in a Respond node (a response-node webhook that never reaches one hangs until the time-out)
     const respond = new Set(wf.nodes.filter((n) => n.type === 'n8n-nodes-base.respondToWebhook').map((n) => n.name));
@@ -486,7 +488,7 @@ validate('sth-workflow-v8-bundle.json', {
     ok(rd('job8-read-request.js').replace(/SERVER_V = 8[^\n]*/, 'X').includes("const JOB_MODES = {") && rd('job7-read-request.js').match(/const JOB_MODES = \{[^]*?\n\};/)[0] === rd('job8-read-request.js').match(/const JOB_MODES = \{[^]*?\n\};/)[0], 'v8 job modes and deadlines are the v7 ones');
     // v1..v7 files are not touched (checked against the committed copies when run from the repo checkout)
     const repoDir = process.env.REPO_N8N || path.join(__dirname, '..');
-    if (fs.existsSync(repoDir)) for (const f of ['sth-workflow-v1-additive.json', 'sth-workflow-v2-enforce.json', 'sth-workflow-v3-studio.json', 'sth-workflow-v4-jobs.json', 'sth-workflow-v5-flashcards.json', 'sth-workflow-v6-quiz.json', 'sth-workflow-v7-bundle.json']) ok(fs.readFileSync(path.join(repoDir, f), 'utf8') === fs.readFileSync(path.join(__dirname, f), 'utf8'), `${f} is byte-identical to the committed copy`);
+    if (fs.existsSync(repoDir)) for (const f of ['sth-workflow-v1-additive.json', 'sth-workflow-v2-enforce.json', 'sth-workflow-v3-studio.json', 'sth-workflow-v4-jobs.json', 'sth-workflow-v5-flashcards.json', 'sth-workflow-v6-quiz.json', 'sth-workflow-v7-bundle.json']) ok(fs.readFileSync(path.join(repoDir, f), 'utf8').split(',https://studenttools.jelliapps.com').join('') === fs.readFileSync(path.join(__dirname, f), 'utf8').split(',https://studenttools.jelliapps.com').join(''), `${f} is byte-identical to the committed copy (apart from the second origin the shipped copy carries)`);
     ok(wf.id === v7.id && wf.name === v7.name && JSON.stringify(wf.tags) === JSON.stringify(v7.tags), 'same workflow id and name as v7 (an import replaces it)');
     void added;
   },

@@ -464,14 +464,15 @@
     }
 
     /* ───────── SERVICE STATUS BANNER ───────── */
-    .status-banner {
+    .status-banner, .move-banner {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       margin: var(--gap, 12px) var(--gap, 12px) 0; padding: 8px 8px 8px 16px;
       border: 1px solid var(--line, rgba(212,201,168,0.55)); border-radius: var(--r-md, 14px);
       background: #eceae0; color: #1a2e1c; box-shadow: 0 6px 24px rgba(26,46,28,0.05);
       font-family: 'Outfit', sans-serif; font-size: 13px; line-height: 1.4;
     }
-    .status-banner[hidden] { display: none; }
+    .status-banner[hidden], .move-banner[hidden] { display: none; }
+    .move-banner { margin: 0 0 16px; }
     @media (max-width: 900px) {
       /* the floating menu and history buttons sit fixed at the top: start below them */
       .status-banner { margin-top: calc(var(--gap, 8px) + 52px + env(safe-area-inset-top, 0px)); }
@@ -480,15 +481,27 @@
     }
     .status-banner.is-down { background: #fdeceb; border-color: #e3a5a5; color: #7a1a1d; }
     .status-banner.is-degraded { background: #fff7e0; }
-    .status-banner-text { flex: 1 1 200px; min-width: 0; }
+    .status-banner-text, .move-banner-text { flex: 1 1 200px; min-width: 0; }
     .status-banner-code { opacity: 0.7; white-space: nowrap; }
-    .status-banner-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-    .status-banner-retry {
+    .status-banner-actions, .move-banner-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+    .status-banner-retry, .move-banner-btn {
       min-height: 36px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: transparent;
       font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 600; color: inherit; cursor: pointer;
     }
-    .status-banner-retry[disabled] { opacity: 0.6; cursor: default; }
-    .status-banner-close {
+    .status-banner-retry[disabled], .move-banner-btn[disabled] { opacity: 0.6; cursor: default; }
+    .move-banner { background: #fff7e0; }
+    .move-banner[hidden] { display: none; }
+    .move-banner-close[hidden] { display: none; }
+    .move-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; font-family: 'Outfit', sans-serif; font-size: 14px; }
+    .move-list li { display: flex; align-items: baseline; gap: 8px; }
+    .move-list .move-tick { flex: 0 0 18px; font-weight: 700; color: #2c5f2d; }
+    .move-list .move-tick.is-warn { color: #7a1a1d; }
+    .move-list .move-count { margin-left: auto; opacity: 0.7; white-space: nowrap; }
+    .move-warn { margin: 10px 0; padding: 8px 12px; border: 1px solid #d4c9a8; border-radius: var(--r-md, 14px); background: #fff7e0; font-size: 13px; }
+    .move-url { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; font-size: 14px; }
+    .move-url code { overflow-wrap: anywhere; }
+    .move-note { font-size: 13px; opacity: 0.75; margin: 8px 0 0; }
+    .status-banner-close, .move-banner-close {
       flex-shrink: 0; width: 36px; height: 36px; border: none; border-radius: 50%; background: transparent;
       font-size: 18px; line-height: 1; color: inherit; cursor: pointer;
     }
@@ -3057,6 +3070,11 @@
         </div>
       </div>
 
+      <div id="moveSyncArea" class="sync-section hidden">
+        <button id="btnMoveBackup" class="sync-link-btn" type="button">We're moving: back up first</button>
+        <p id="moveRestoreHint" class="sync-hint hidden">Reconnect Google to restore your library</p>
+      </div>
+
       <div class="sidebar-legal">
         <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a><span aria-hidden="true">&middot;</span><a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>
       </div>
@@ -3108,6 +3126,13 @@
 
         <!-- ============ VIEW: HOME ============ -->
         <section id="viewHome" class="view">
+          <div id="moveBanner" class="move-banner" role="status" hidden>
+            <span class="move-banner-text" id="moveBannerText"></span>
+            <span class="move-banner-actions">
+              <button type="button" id="moveBannerBtn" class="move-banner-btn">Back up now</button>
+              <button type="button" id="moveBannerClose" class="move-banner-close" aria-label="Dismiss moving notice">&times;</button>
+            </span>
+          </div>
           <div class="text-center mb-10 pt-4">
             <h2 class="text-3xl mb-2">What would you like to do?</h2>
             <p class="font-body font-light text-ink/50 max-w-lg mx-auto">Choose a tool, upload your documents, and let AI handle the rest.</p>
@@ -3814,6 +3839,24 @@
     </div>
   </div>
 
+  <!-- ============ MOVE: BACK UP BEFORE WE MOVE ============ -->
+  <div id="moveModal" class="modal-overlay">
+    <div class="modal-box" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="moveModalTitle">
+      <div class="modal-head">
+        <div>
+          <h3 class="text-lg" id="moveModalTitle">Back up before we move</h3>
+          <p class="text-xs text-ink/45">Your saved items only travel through Google Drive sync.</p>
+        </div>
+        <button type="button" class="btn-nav" id="moveModalClose">Close</button>
+      </div>
+      <div class="modal-body" id="moveModalBody" aria-live="polite"></div>
+      <div class="modal-foot">
+        <button type="button" class="refs-panel-btn ghost" id="moveModalCancel">Close</button>
+        <button type="button" class="refs-panel-btn primary" id="moveModalGo">Back up now</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ STUDY STUDIO DIALOG ============ -->
   <div id="studioDialog" class="modal-overlay studio-dialog">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="studioDialogTitle">
@@ -4051,7 +4094,7 @@
     const AUTH_TIMEOUT_MS = 20000;
     const CONSENT_KEY = 'sth_consent';
     // Bump whenever the effective date on privacy.html or terms.html changes: everyone is asked to accept again
-    const TERMS_VERSION = '2026-11-27';
+    const TERMS_VERSION = '2026-12-10';
 
     // Storage can be blocked or full (private modes, policies): the app must still open for the visit
     function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -11198,8 +11241,171 @@
       }, SYNC_PULL_MS * (0.8 + Math.random() * 0.4));
     }
 
+    // ═══════════════════════════════════════════════════════════
+    // ─── MOVING TO THE NEW ADDRESS ─────────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    // Browser storage belongs to one web address, so what is kept only on this device does not come along. Until MOVE_SWITCH_AT the old address shows a
+    // "we're moving" banner and a back-up dialog that reuses the Drive sync above (no merge logic of its own). The new address shows one hint when it is empty.
+    // The banner is dismissible for the session, except in the last 48 hours. It shows only on the old host; ?move=old / ?move=new or window.__sthMoveTest = { host }
+    // force a host for tests.
+    const MOVE_OLD_HOST = 'jay-leigh.github.io';
+    const MOVE_NEW_HOST = 'studenttools.jelliapps.com';
+    const MOVE_NEW_URL = 'https://studenttools.jelliapps.com';
+    const MOVE_SWITCH_AT = '2026-12-17T00:00:00+02:00';
+    const MOVE_LOCK_MS = 48 * 3600 * 1000;
+    const MOVE_DISMISS_KEY = 'sth_move_dismissed';
+    const MOVE_JOB_KIND = { tutor: 'Tutor reply', studio: 'Study aid', tool: 'Document run', group: 'Document run', pickup: 'Result from another device' };
+
+    function moveHost() {
+      const t = window.__sthMoveTest;
+      if (t && t.host) return String(t.host);
+      const q = new URLSearchParams(location.search).get('move');
+      return q === 'old' ? MOVE_OLD_HOST : q === 'new' ? MOVE_NEW_HOST : location.hostname;
+    }
+    const moveOnOld = () => moveHost() === MOVE_OLD_HOST;
+    const moveLocked = () => Date.now() >= Date.parse(MOVE_SWITCH_AT) - MOVE_LOCK_MS; // from 48 hours before the switch on, and after it
+    let moveDismissedHere = false; // when sessionStorage is blocked the dismissal still holds for this page
+    function moveDismissed() { try { return moveDismissedHere || sessionStorage.getItem(MOVE_DISMISS_KEY) === '1'; } catch { return moveDismissedHere; } }
+    const moveDateText = () => new Date(Date.parse(MOVE_SWITCH_AT)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+    const moveSyncOn = () => !!(state.driveSyncToken || syncKnownUser || state.driveSyncUser);
+    let moveBusy = false;
+    let moveOpener = null;
+    let moveInerted = [];
+
+    function moveJobsRunning() {
+      const seen = new Map();
+      for (const r of jobs.recs.values()) {
+        if (!JOBS_ACTIVE.has(r.state) && r.state !== 'preparing') continue;
+        let label = '';
+        try { label = jobs.handlers[r.kind].describe(r).label; } catch { /* fall back to the kind */ }
+        seen.set(r.group ? `g:${r.group.id}` : r.id, label || r.label || MOVE_JOB_KIND[r.kind] || 'Background job');
+      }
+      return [...seen.values()];
+    }
+
+    async function moveLocalEmpty() {
+      await studio.ensureInit();
+      return !kb.cache.length && !tutor.chats.length && !studio.items.length && !(await getHistory()).length;
+    }
+
+    // Banner, sync-area link and the new address's hint. Cheap; called when anything they depend on changes.
+    async function moveRefresh() {
+      const old = moveOnOld(), locked = moveLocked();
+      const banner = document.getElementById('moveBanner');
+      if (!banner) return;
+      const show = old && (locked || !moveDismissed());
+      if (show) document.getElementById('moveBannerText').textContent = `We're moving to ${MOVE_NEW_HOST} on ${moveDateText()}. Back up first: your saved items only travel via Google Drive sync. Then sign in again on the new address.`;
+      document.getElementById('moveBannerClose').hidden = locked;
+      banner.hidden = !show;
+      document.getElementById('btnMoveBackup').classList.toggle('hidden', !old);
+      let showHint = false;
+      if (moveHost() === MOVE_NEW_HOST && !moveSyncOn()) { try { showHint = await moveLocalEmpty(); } catch { showHint = false; } }
+      document.getElementById('moveRestoreHint').classList.toggle('hidden', !showHint);
+      document.getElementById('moveSyncArea').classList.toggle('hidden', !old && !showHint);
+    }
+    function moveInit() {
+      syncStoresLoaded().catch(() => {}).then(moveRefresh);
+      if (moveOnOld()) setInterval(moveRefresh, 60000); // the last 48 hours can begin while the page is open
+    }
+
+    function moveChecklist(rows) {
+      return `<ul class="move-list" aria-label="What is in your Google Drive">${rows.map(r => `<li>${r.ok ? '<span class="move-tick" role="img" aria-label="confirmed in Drive">✓</span>' : '<span class="move-tick is-warn" role="img" aria-label="not fully in Drive">!</span>'}<span>${escapeHtml(r.label)}</span><span class="move-count">${escapeHtml(r.count)}</span></li>`).join('')}</ul>`;
+    }
+    function moveRender(phase, info) {
+      const on = moveSyncOn(), jobsNow = moveJobsRunning();
+      let html = '';
+      if (phase === 'intro') {
+        html += on
+          ? '<p class="text-sm">This runs a full sync now, then shows what is safe in your Google Drive.</p>'
+          : '<p class="text-sm">Sync is off, so what you saved lives only on this device and will not come with you. Connect Google to turn sync on. We then back up everything in one go.</p>';
+      } else if (phase === 'working') {
+        html += '<p class="text-sm"><span class="sync-syncing-dot"></span> Backing up…</p>';
+      } else if (phase === 'failed') {
+        html += `<p class="move-warn" role="alert">${escapeHtml(info)}</p>`;
+      } else if (phase === 'done') {
+        html += '<p class="text-sm"><strong>Backed up.</strong> A tick means the count is confirmed in your Drive.</p>' + moveChecklist(info);
+      }
+      html += `<p class="text-sm" id="moveJobsLine">Background jobs running: <strong>${jobsNow.length}</strong></p>`;
+      if (jobsNow.length) html += `<p class="move-warn" role="status">${escapeHtml([...new Set(jobsNow)].join(', '))} still running. Wait for ${jobsNow.length === 1 ? 'it' : 'them'} to finish before the move: the results of a job that is not finished are not part of this backup.</p>`;
+      html += `<div class="move-url"><span>New address:</span> <a href="${MOVE_NEW_URL}" target="_blank" rel="noopener"><code>${MOVE_NEW_HOST}</code></a> <button type="button" class="refs-panel-btn ghost" id="moveCopy">Copy</button></div>`;
+      html += '<p class="move-note">On the new address sign in with your access code and reconnect Google to restore.</p>';
+      document.getElementById('moveModalBody').innerHTML = html;
+      const go = document.getElementById('moveModalGo');
+      go.textContent = phase === 'done' ? 'Back up again' : on ? 'Back up now' : 'Connect Google and back up';
+      go.disabled = phase === 'working';
+    }
+
+    function openMoveModal() {
+      moveOpener = document.activeElement;
+      moveRender('intro');
+      const modal = document.getElementById('moveModal');
+      modal.classList.add('open');
+      moveInerted = [...document.body.children].filter(el => el !== modal && el.id !== 'toast' && el.tagName !== 'SCRIPT' && !el.hasAttribute('inert'));
+      moveInerted.forEach(el => el.setAttribute('inert', ''));
+      document.getElementById('moveModalGo').focus();
+    }
+    function closeMoveModal() {
+      document.getElementById('moveModal').classList.remove('open');
+      moveInerted.forEach(el => el.removeAttribute('inert'));
+      moveInerted = [];
+      if (moveOpener && moveOpener.isConnected) moveOpener.focus();
+      moveOpener = null;
+    }
+
+    // Must start inside the tap (no await before requestSyncToken): the Google window needs a gesture.
+    async function moveBackup() {
+      if (moveBusy) return;
+      moveBusy = true;
+      let message = '';
+      try {
+        const asking = hasFreshSyncToken() ? null : requestSyncToken();
+        moveRender('working');
+        if (asking) await asking;
+        const res = await syncEnqueue('push');
+        const token = state.driveSyncToken, fileId = getSyncFileId();
+        if (!token || !fileId || !res || res.error || res.skipped) { message = 'The backup did not finish. Nothing was lost; please try again.'; throw new Error('move backup'); }
+        await studio.ensureInit();
+        const remote = await driveReadSyncFile(token, fileId);
+        const listLen = (v) => (Array.isArray(v) ? v.length : 0);
+        const aids = studio.items.filter(i => i.status === 'ready' && i.driveFileId && studioKnownTool(i.tool)).length;
+        const rows = [
+          ['Knowledge Bay items', kbItemsForDriveSync(kb.cache).length, listLen(remote.kbItems)],
+          ['Tutor chats', tutor.chats.length, listLen(remote.tutorChats)],
+          ['Study aids', aids, listLen(remote.studio && remote.studio.items)],
+          ['History entries', (await getHistory()).length, listLen(remote.history && remote.history.items)],
+        ].map(([label, want, got]) => ({ label, ok: got >= want, count: got >= want ? String(got) : `${got} of ${want}` }));
+        moveRender('done', rows);
+      } catch (err) {
+        moveRender('failed', message || 'Google sign-in did not complete, so nothing was backed up. You can try again.');
+      } finally {
+        moveBusy = false;
+      }
+    }
+
+    function wireMove() {
+      document.getElementById('moveBannerBtn').addEventListener('click', openMoveModal);
+      document.getElementById('btnMoveBackup').addEventListener('click', openMoveModal);
+      document.getElementById('moveBannerClose').addEventListener('click', () => {
+        if (moveLocked()) return;
+        moveDismissedHere = true;
+        try { sessionStorage.setItem(MOVE_DISMISS_KEY, '1'); } catch { /* the banner returns on the next visit anyway */ }
+        moveRefresh();
+      });
+      document.getElementById('moveModalClose').addEventListener('click', closeMoveModal);
+      document.getElementById('moveModalCancel').addEventListener('click', closeMoveModal);
+      document.getElementById('moveModal').addEventListener('click', e => { if (e.target.id === 'moveModal') closeMoveModal(); });
+      document.getElementById('moveModalGo').addEventListener('click', moveBackup);
+      document.getElementById('moveModalBody').addEventListener('click', async (e) => {
+        if (!e.target.closest('#moveCopy')) return;
+        try { await navigator.clipboard.writeText(MOVE_NEW_URL); showToast('Address copied'); }
+        catch { showToast(`Copy failed. The address is ${MOVE_NEW_URL}`, 'error'); }
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('moveModal').classList.contains('open')) closeMoveModal(); });
+    }
+
     // ── UI updates ───────────────────────────────────
     function updateSyncUI(status, user) {
+      moveRefresh().catch(() => {});
       const { syncSignedOut, syncSignedIn, syncName, syncAvatar, syncStatus, btnSyncSignIn } = dom;
       if (!syncSignedOut) return;
       document.getElementById('syncSection').setAttribute('aria-busy', String(status === 'syncing'));
@@ -18757,6 +18963,7 @@
     // Nav
     // Sync
     dom.btnSyncSignIn.addEventListener('click', triggerSyncSignIn);
+    wireMove();
     dom.syncAvatar.addEventListener('load', () => dom.syncAvatar.classList.add('loaded'));
     dom.syncAvatar.addEventListener('error', () => dom.syncAvatar.classList.add('loaded'));
     dom.btnSyncSignOut.addEventListener('click', () => signOutSync());
@@ -19347,6 +19554,7 @@
       ocr.resumePending();
       studio.boot();
       jobs.init();
+      moveInit();
       wireKbDropzone();
       wireComposerAttach();
 
