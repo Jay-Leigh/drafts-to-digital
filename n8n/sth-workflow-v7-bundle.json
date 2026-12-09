@@ -2794,7 +2794,7 @@
         "responseMode": "lastNode",
         "options": {
           "rawBody": false,
-          "allowedOrigins": "https://jay-leigh.github.io"
+          "allowedOrigins": "https://jay-leigh.github.io,https://studenttools.jelliapps.com"
         }
       },
       "id": "8e9343fd-38cd-4299-a5d9-aecb27a1028e",
@@ -2821,7 +2821,7 @@
         "responseMode": "responseNode",
         "options": {
           "rawBody": false,
-          "allowedOrigins": "https://jay-leigh.github.io"
+          "allowedOrigins": "https://jay-leigh.github.io,https://studenttools.jelliapps.com"
         }
       },
       "id": "c474855e-f838-4ae5-aa7c-f4bda541747a",
@@ -4072,7 +4072,7 @@
         "responseMode": "onReceived",
         "options": {
           "rawBody": false,
-          "allowedOrigins": "https://jay-leigh.github.io",
+          "allowedOrigins": "https://jay-leigh.github.io,https://studenttools.jelliapps.com",
           "responseData": "{\"ok\":true,\"accepted\":true}",
           "responseHeaders": {
             "entries": [
@@ -4113,7 +4113,7 @@
         "responseMode": "lastNode",
         "options": {
           "rawBody": false,
-          "allowedOrigins": "https://jay-leigh.github.io"
+          "allowedOrigins": "https://jay-leigh.github.io,https://studenttools.jelliapps.com"
         }
       },
       "id": "a1d20124-eb36-4d9b-a7ff-f1f6f8b8d10f",

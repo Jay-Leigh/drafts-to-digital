@@ -18,6 +18,7 @@ const sha = (k) => crypto.createHash('sha256').update(k).digest('hex');
 const ID = (n) => 'j_' + String(n).padStart(22, 'A');
 const KEY = (n) => 'k' + String(n).padStart(42, 'A');
 const NONCE = (n) => 'n' + String(n).padStart(42, 'A');
+const NEW_ORIGIN = ',https://studenttools.jelliapps.com'; // the second origin the shipped bundles carry (domain move)
 const NOW = 1800000000000;
 const DAY = new Date(NOW).toISOString().slice(0, 10).replace(/-/g, '');
 const LEASE = 600000;
@@ -202,10 +203,10 @@ const done = async (n, o = {}) => { await admit(n, o); await store(n, o); };
     t(origins(w7).filter(([, o]) => o === 'https://jay-leigh.github.io,https://school.example.org').length === 4 && origins(w7).some(([n, o]) => n === 'Auth Endpoint' && /school/.test(o)), 'v7 (rollback copy): its four webhooks allow both origins', origins(w7));
     for (const f of ['sth-workflow-v1-additive.json', 'sth-workflow-v2-enforce.json', 'sth-workflow-v3-studio.json', 'sth-workflow-v4-jobs.json', 'sth-workflow-v5-flashcards.json', 'sth-workflow-v6-quiz.json']) t(fs.readFileSync(path.join(dir, f), 'utf8') === fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), `${f} never changes with the extra origin`);
     // the rewrite differs from the plain build in the allowedOrigins strings only
-    const plain = JSON.stringify(v8), extra = JSON.stringify(w8).split('https://jay-leigh.github.io,https://school.example.org').join('https://jay-leigh.github.io');
+    const plain = JSON.stringify(v8).split(NEW_ORIGIN).join(''), extra = JSON.stringify(w8).split('https://jay-leigh.github.io,https://school.example.org').join('https://jay-leigh.github.io');
     t(plain === extra, 'apart from the allowedOrigins strings the extra-origin bundle is identical to the plain one');
     for (const bad of ['http://x.example', 'https://x.example/path', 'https://', 'javascript:alert(1)', 'https://a b.example', 'https://x.example,https://y.example']) { b = build({ STH_EXTRA_ORIGIN: bad }); t(b.status !== 0 && /STH_EXTRA_ORIGIN must be an https origin/.test(b.stderr), `STH_EXTRA_ORIGIN ${JSON.stringify(bad)} is refused`); }
-    b = build({}); const p8 = fs.readFileSync(path.join(dir, 'sth-workflow-v8-bundle.json'), 'utf8'); t(b.status === 0 && p8 === fs.readFileSync(path.join(__dirname, '..', 'sth-workflow-v8-bundle.json'), 'utf8') && fs.readFileSync(path.join(dir, 'sth-workflow-v7-bundle.json'), 'utf8') === fs.readFileSync(path.join(__dirname, '..', '..', 'sth-workflow-v7-bundle.json'), 'utf8'), 'without the variable v8 is the shipped bundle and v7 is byte-identical to the committed v7');
+    b = build({}); const p8 = fs.readFileSync(path.join(dir, 'sth-workflow-v8-bundle.json'), 'utf8'); t(b.status === 0 && p8 === fs.readFileSync(path.join(__dirname, '..', 'sth-workflow-v8-bundle.json'), 'utf8').split(NEW_ORIGIN).join('') && fs.readFileSync(path.join(dir, 'sth-workflow-v7-bundle.json'), 'utf8') === fs.readFileSync(path.join(__dirname, '..', '..', 'sth-workflow-v7-bundle.json'), 'utf8').split(NEW_ORIGIN).join(''), 'without the variable v8 is the shipped bundle and v7 is byte-identical to the committed v7 (apart from the new origin the shipped copies carry)');
     fs.rmSync(dir, { recursive: true, force: true }); }
 
   await R('FLUSHALL');
