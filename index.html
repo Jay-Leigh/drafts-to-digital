@@ -10204,9 +10204,9 @@
       } catch { gtokenChannel = null; }
       return gtokenChannel;
     }
-    // Off until the app has its own origin: jay-leigh.github.io is shared with other project pages, which could listen on this channel.
-    // Flip to true on the custom domain. Each tab then does its own silent request on its first tap. Sign-out news (no token) always travels.
-    let SHARE_SYNC_TOKEN = false;
+    // On: studenttools.jelliapps.com is the app's own origin (it was off on the shared jay-leigh.github.io origin).
+    // Each tab then shares a fresh Google token over BroadcastChannel; sign-out news (no token) always travels.
+    let SHARE_SYNC_TOKEN = true;
     function gtokenPost(msg) {
       const ch = gtokenOpen();
       if (ch) { try { ch.postMessage({ ...msg, tab: TAB_ID }); } catch { /* channel closed */ } }
