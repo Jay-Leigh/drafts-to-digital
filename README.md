@@ -2,7 +2,7 @@
 
 Student Tools Hub turns handwritten notes and study files into text and Google Docs, and offers an AI study tutor. For students aged 18 and over.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-blue?style=for-the-badge&logo=github)](https://jay-leigh.github.io/drafts-to-digital/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-blue?style=for-the-badge&logo=github)](https://studenttools.jelliapps.com/)
 
 - [Privacy Policy](privacy.html)
 - [Terms of Service](terms.html)
@@ -45,7 +45,7 @@ Study Studio turns the sources in your Knowledge Bay into mind maps and flashcar
 
 1. Serve `index.html` from the repo root with GitHub Pages (Settings, Pages, branch `main`, folder `/`).
 2. Import the workflow JSON into n8n and set its credentials.
-3. In Google Cloud Console, add the Pages origin (for example `https://jay-leigh.github.io`) as an authorised JavaScript origin for the OAuth client.
+3. In Google Cloud Console, add the Pages origin (`https://studenttools.jelliapps.com`) as an authorised JavaScript origin for the OAuth client.
 
 The sign-in and webhook URLs and the (public) Google client ID are plain constants in the `CONFIG` block of `index.html`. The access code is not in the page: n8n checks it (see `n8n/runbook-owner.md`), and the new client only ships after the n8n workflow with the sign-in path is imported.
 
