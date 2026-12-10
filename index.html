@@ -6997,10 +6997,11 @@
     // Pure. The file's content as { future, entries: Map(id -> entry), foreign: [...] }. A newer version (future) is never written. Entries live in a Map and are
     // built by hand, so no key of the file (`__proto__`, `constructor`) can reach an object this code uses.
     function pickupParse(raw, now = Date.now()) {
-      const out = { future: false, entries: new Map(), foreign: [] };
+      const out = { future: false, entries: new Map(), foreign: [], extra: {} };
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
       if (Number.isInteger(raw.v) && raw.v > PICKUP_VERSION) { out.future = true; return out; }
       if (raw.v !== PICKUP_VERSION || !Array.isArray(raw.jobs)) return out;
+      out.extra = syncCarryKeys({}, raw, ['v', 'jobs', 'at'], { left: SYNC_CARRY_MAX }); // top-level fields of a newer client: kept as data, never read
       for (const e of raw.jobs.slice(0, PICKUP_MAX_ENTRIES * 2)) {
         const c = pickupCleanEntry(e, now);
         if (c) { const have = out.entries.get(c.id); out.entries.set(c.id, have ? pickupMerge(have, c) : c); continue; }
@@ -7024,15 +7025,15 @@
     }
 
     // Pure. The file as it is written: only the fields below, newest first, at most 50 entries in all
-    function pickupSerialize(entries, foreign, now) {
+    function pickupSerialize(entries, foreign, now, extra) {
       const list = [...entries.values()].sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1)).slice(0, PICKUP_MAX_ENTRIES);
       const room = Math.max(0, PICKUP_MAX_ENTRIES - list.length);
-      return { v: PICKUP_VERSION, jobs: [...list.map(e => ({ id: e.id, key: e.key, mode: e.mode, kind: e.kind, label: e.label, createdAt: e.createdAt, expiresAt: e.expiresAt, state: e.state, doneAt: e.doneAt, ctx: e.ctx })), ...foreign.slice(0, room)], at: now };
+      return { ...syncCarryKeys({}, extra, ['v', 'jobs', 'at'], { left: SYNC_CARRY_MAX }), v: PICKUP_VERSION, jobs: [...list.map(e => ({ id: e.id, key: e.key, mode: e.mode, kind: e.kind, label: e.label, createdAt: e.createdAt, expiresAt: e.expiresAt, state: e.state, doneAt: e.doneAt, ctx: e.ctx })), ...foreign.slice(0, room)], at: now };
     }
 
     // The hidden file in Drive (appDataFolder). Nothing here asks Google for a token: it works only with a fresh sync token.
     const pickupIo = {
-      cache: null, // { id, version, entries, foreign }: the file as this tab last read or wrote it, reused while its version has not changed
+      cache: null, // { id, version, entries, foreign, extra }: the file as this tab last read or wrote it, reused while its version has not changed
 
       async list(token) {
         const q = encodeURIComponent(`name='${PICKUP_FILE}'`);
@@ -7074,10 +7075,10 @@
           const files = await this.list(token);
           if (signedOut()) return { skipped: 'signed-out' };
           const now = Date.now();
-          let entries = new Map(), foreign = [], future = false, ignored = false;
+          let entries = new Map(), foreign = [], extra = {}, future = false, ignored = false;
           const one = files.length === 1 ? files[0] : null;
           if (one && one.version && this.cache && this.cache.id === one.id && this.cache.version === String(one.version)) {
-            entries = new Map(this.cache.entries); foreign = this.cache.foreign.slice();
+            entries = new Map(this.cache.entries); foreign = this.cache.foreign.slice(); extra = this.cache.extra || {};
           } else {
             for (const f of files) {
               const parsed = await this.readFile(token, f, now);
@@ -7086,6 +7087,7 @@
               if (parsed.future) future = true;
               for (const e of parsed.entries.values()) { const have = entries.get(e.id); entries.set(e.id, have ? pickupMerge(have, e) : e); }
               foreign.push(...parsed.foreign);
+              extra = { ...parsed.extra, ...extra };
             }
           }
           if (future) return { future: true }; // a newer app wrote it: never touched from here
@@ -7094,7 +7096,7 @@
           const pruned = pickupPrune(entries, now);
           const needsWrite = changed || pruned || ignored || files.length > 1;
           if (!needsWrite || (!files.length && !entries.size)) {
-            this.cache = one && one.version ? { id: one.id, version: String(one.version), entries: new Map(entries), foreign } : null;
+            this.cache = one && one.version ? { id: one.id, version: String(one.version), entries: new Map(entries), foreign, extra } : null;
             return { entries, wrote: false };
           }
           const primary = files[0];
@@ -7103,13 +7105,13 @@
             if (signedOut()) return { skipped: 'signed-out' };
             if (latest !== String(primary.version)) { this.cache = null; continue; } // another device wrote since: read and merge again
           }
-          const body = JSON.stringify(pickupSerialize(entries, foreign, now));
+          const body = JSON.stringify(pickupSerialize(entries, foreign, now, extra));
           let id = primary ? primary.id : null, version = null;
           if (primary) version = await this.patch(token, primary.id, body);
           else id = await driveUploadRawFile(token, new Blob([body], { type: 'application/json' }), PICKUP_FILE);
           if (signedOut()) return { skipped: 'signed-out' };
           for (const extra of files.slice(1)) await driveDeleteFile(token, extra.id).catch(err => { if (err.status !== 404) throw err; }); // two files with one name (two devices created it at once): merged above
-          this.cache = version ? { id, version, entries: new Map(entries), foreign } : null;
+          this.cache = version ? { id, version, entries: new Map(entries), foreign, extra } : null;
           return { entries, wrote: true };
         }
         return { skipped: 'busy' };
@@ -10625,6 +10627,58 @@
       return s === undefined ? 'null' : s;
     }
 
+    // ── Fields this version does not know (written by a newer version or another client) ──
+    // The sync file is rewritten from what this version knows, so every write starts from the file as it was just read: top-level fields, fields of the
+    // `studio` / `history` objects and fields inside records with an id that this version does not own are copied over unchanged (never read, run or
+    // shown). `__proto__` is never copied, and what is carried is capped (SYNC_CARRY_MAX bytes in all, one value at most SYNC_CARRY_ONE_MAX) so it cannot grow without bound.
+    const SYNC_CARRY_MAX = 256 * 1024;
+    const SYNC_CARRY_ONE_MAX = 64 * 1024;
+    const SYNC_KNOWN_TOP = ['kbItems', 'tutorChats', 'createdDocs', 'removedDocIds', 'studio', 'history', 'syncedAt'];
+    const syncPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    function syncCarryOk(budget, v) {
+      let n = 0;
+      try { n = JSON.stringify(v).length; } catch { return false; }
+      if (n > SYNC_CARRY_ONE_MAX || n > budget.left) return false;
+      budget.left -= n;
+      return true;
+    }
+    // Pure. A copy of `out` plus the keys of `remote` that `out` lacks and that are not in `known`
+    function syncCarryKeys(out, remote, known, budget) {
+      if (!syncPlainObj(remote) || !syncPlainObj(out)) return out;
+      let res = out;
+      for (const k of Object.keys(remote)) {
+        if (k === '__proto__' || known.includes(k) || syncOwn(out, k) || remote[k] === undefined) continue;
+        if (!syncCarryOk(budget, remote[k])) continue;
+        if (res === out) res = { ...out };
+        res[k] = remote[k];
+      }
+      return res;
+    }
+    // Pure. The records of `list` with the extra fields of the record that has the same id in `remoteList`; records are never changed in place
+    function syncCarryItems(list, remoteList, known, budget) {
+      if (!Array.isArray(remoteList) || !Array.isArray(list)) return list;
+      const byId = new Map();
+      for (const r of remoteList) if (syncPlainObj(r) && typeof r.id === 'string' && !byId.has(r.id)) byId.set(r.id, r);
+      return list.map(x => (syncPlainObj(x) && byId.has(x.id) ? syncCarryKeys(x, byId.get(x.id), known, budget) : x));
+    }
+    // Pure. The data written to the sync file: `data` (what this version owns) plus everything of `remote` it does not know
+    function syncCarryUnknown(data, remote) {
+      if (!syncPlainObj(remote)) return data;
+      const budget = { left: SYNC_CARRY_MAX };
+      let out = { ...data };
+      out.kbItems = syncCarryItems(out.kbItems, remote.kbItems, ['originalFile'], budget);
+      out.tutorChats = syncCarryItems(out.tutorChats, remote.tutorChats, [], budget);
+      for (const [field, own] of [['studio', ['v', 'items', 'progress', 'deleted']], ['history', ['v', 'items', 'deleted']]]) {
+        if (!syncPlainObj(out[field]) || !syncPlainObj(remote[field]) || remote[field].v !== out[field].v) continue;
+        let f = syncCarryKeys(out[field], remote[field], own, budget);
+        f = f === out[field] ? { ...f } : f;
+        f.items = syncCarryItems(f.items, remote[field].items, [], budget);
+        out[field] = f;
+      }
+      out = syncCarryKeys(out, remote, SYNC_KNOWN_TOP, budget);
+      return out;
+    }
+
     function syncListsDiffer(a, b, sig) {
       if (a.length !== b.length) return true;
       const m = new Map(b.map(x => [x.id, sig(x)]));
@@ -11138,9 +11192,9 @@
               if (latest !== read.version) continue;
             }
             const meta = {};
-            const newId = await driveWriteSyncFile(token, fileId, {
+            const newId = await driveWriteSyncFile(token, fileId, syncCarryUnknown({
               kbItems: kbItemsForDriveSync(kbOut.list), tutorChats: chatOut.list, createdDocs: docs, removedDocIds: removedDocs, ...(studioField ? { studio: studioField } : {}), ...(historyOut.field ? { history: historyOut.field } : {}), syncedAt: Date.now()
-            }, meta);
+            }, remote), meta);
             if (signedOut()) return null;
             if (newId !== fileId) setSyncFileId(newId);
             fileId = newId;
