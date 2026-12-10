@@ -209,6 +209,26 @@ const done = async (n, o = {}) => { await admit(n, o); await store(n, o); };
     b = build({}); const p8 = fs.readFileSync(path.join(dir, 'sth-workflow-v8-bundle.json'), 'utf8'); t(b.status === 0 && p8 === fs.readFileSync(path.join(__dirname, '..', 'sth-workflow-v8-bundle.json'), 'utf8').split(NEW_ORIGIN).join('') && fs.readFileSync(path.join(dir, 'sth-workflow-v7-bundle.json'), 'utf8') === fs.readFileSync(path.join(__dirname, '..', '..', 'sth-workflow-v7-bundle.json'), 'utf8').split(NEW_ORIGIN).join(''), 'without the variable v8 is the shipped bundle and v7 is byte-identical to the committed v7 (apart from the new origin the shipped copies carry)');
     fs.rmSync(dir, { recursive: true, force: true }); }
 
+  // ── v8.1: tutor persona v3 (never assumes a course) and the pinned model id ──
+  console.log('[v8.1 tutor persona and model id]');
+  {
+    const ptCode = codeOf(v8, 'Prep — Tutor');
+    const input = { body: { mode: 'tutor', systemPrompt: 'CLIENT PROMPT', chatId: 'c1', attachedContext: [], cachableContext: [], messages: [{ role: 'user', text: 'hi' }] } };
+    const out = await runCode(ptCode, { input: [{ json: input }], nodes: { 'Normalize Multipart Body': [{ json: { body: input.body, jwtPayload: { sub: 'sth' } } }] } });
+    const sys = out[0].json.geminiBody.system_instruction.parts[0].text;
+    t(/chill upperclassman/.test(sys) && !/CLIENT PROMPT/.test(sys) && /Grounding rules/.test(sys) && /OUTPUT LENGTH LIMITS/.test(sys), 'v8 JWT tutor: persona marker, grounding rules and length limits kept, client prompt dropped');
+    t(!/this course/i.test(sys) && !/aced/.test(sys), 'v8 tutor persona never says "this course" or "aced"');
+    t(/never assume/.test(sys) && /ask what they are studying/.test(sys) && /never pick a subject/.test(sys), 'v8 tutor persona: never assume a course, asks what the student is studying');
+    t(/economics/.test(sys) && /such as economics\) on your own/.test(sys), 'v8 tutor persona names economics only inside the prohibition');
+    t(/const TUTOR_PROMPT_VERSION = 3;/.test(ptCode) && /\(promptVersion 3\)/.test(ptCode) && /const TUTOR_PROMPT_VERSION = 2;/.test(codeOf(v7, 'Prep — Tutor')), 'promptVersion is 3 in v8 and still 2 in v7');
+    const raw8 = JSON.stringify(v8);
+    t(!/gemini-2\.5-flash(?!-lite)/.test(raw8) && /gemini-3\.5-flash-lite/.test(raw8), 'v8 names no gemini-2.5-flash; the model id is gemini-3.5-flash-lite');
+    t(/models\/gemini-2\.5-flash-lite/.test(raw8) || /const FALLBACK_MODEL = 'gemini-2\.5-flash-lite'/.test(raw8), 'the existing gemini-2.5-flash-lite fallback is left alone');
+    const urls = v8.nodes.filter((n) => n.parameters && typeof n.parameters.url === 'string' && n.parameters.url.includes('generateContent')).map((n) => n.parameters.url);
+    t(urls.length >= 8 && urls.every((u) => /models\/(gemini-3\.5-flash-lite|\{\{ \$json\.model( \|\| 'gemini-3\.5-flash-lite')? \}\}):generateContent/.test(u)), 'every Gemini URL in v8 uses gemini-3.5-flash-lite', urls.length);
+    t(/const STUDIO_MODEL = 'gemini-3\.5-flash-lite';/.test(codeOf(v8, 'Studio - Validate Request')) && /const STUDIO_MODEL = 'gemini-2\.5-flash';/.test(codeOf(v7, 'Studio - Validate Request')), 'Studio - Validate Request pins the model in v8 only (v7 unchanged)');
+  }
+
   await R('FLUSHALL');
   console.log(`\nt-v8: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

@@ -1440,7 +1440,19 @@ function buildV8(v7) {
   wf.nodes.push(claim, codeNode('Job - Claim Reply', src('job-claim-reply.js'), [X0 + 1568, Y + 1300], { notes: 'Answer to op claim: the answer and its mode, or a state, or STH-JOB-409 (claimed), or STH-JOB-404.' }));
   link(c, 'Job - Route Op', 'Job - Claim', 8);
   link(c, 'Job - Claim', 'Job - Claim Reply');
-  return wf;
+
+  // ── d. v8.1: tutor never assumes a course (promptVersion 3) and the model id is pinned to gemini-3.5-flash-lite (Google routes gemini-2.5-flash there) ──
+  const tutorPrep = byName(wf, 'Prep — Tutor');
+  const TUTOR_OLD = src('tutor-persona.js').match(/^`(You are a chill upperclassman tutor[^`]*?Keep replies focused and tight\.)/m);
+  if (!TUTOR_OLD) throw new Error('tutor persona paragraph not found in src/tutor-persona.js');
+  const TUTOR_NEW = src('tutor-persona-v3.txt').trim();
+  tutorPrep.parameters.jsCode = mustReplace(tutorPrep.parameters.jsCode, TUTOR_OLD[1], TUTOR_NEW);
+  tutorPrep.parameters.jsCode = mustReplace(tutorPrep.parameters.jsCode, 'const TUTOR_PROMPT_VERSION = 2;', 'const TUTOR_PROMPT_VERSION = 3;');
+  tutorPrep.parameters.jsCode = mustReplace(tutorPrep.parameters.jsCode, '(promptVersion 2)', '(promptVersion 3)');
+  let nModel = 0;
+  const pinned = JSON.stringify(wf).replace(/gemini-2\.5-flash(?!-lite)/g, () => { nModel++; return 'gemini-3.5-flash-lite'; });
+  if (nModel < 8) throw new Error('expected at least 8 gemini-2.5-flash references, found ' + nModel);
+  return JSON.parse(pinned);
 }
 
 const v1 = buildV1();
