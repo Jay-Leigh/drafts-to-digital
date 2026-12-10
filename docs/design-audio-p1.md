@@ -220,3 +220,6 @@ Engine `chain` must not change map-reduce or J4 (suites 04, 05, 09, 10); `Normal
 3. **Legal wording.** Approve that the privacy/terms drafts (children and special-information exclusions, consent tick-box text) are prepared via legal:brief for your review before the 18 Dec announcement?
 
 Hooks for P2 (MP4/MOV/WebM): the probe abstracts the container (`demuxAudio(file)` feeds the same windows); consent copy says "recording"; `rec.source` reserved.
+
+## T-live data point 1 (owner-run in AI Studio, 10 Dec 2026, gemini-3.5-flash-lite)
+Input 36,456 tokens, output 2,826 tokens, total 39,282; AI Studio cost estimate USD 0.010937 input + 0.007065 output = USD 0.018002. Clip length not recorded: 36,456 / 32 tokens per second = about 1,139 s, so about 19 min (inference). This confirms the 32 tokens per second audio rate and the USD 0.30 / 2.50 per million prices for this model. Output was about 2.5 tokens per second of audio, against the design's guess (about 6.5), so the guess is conservative by about 2.6x on this one sample; a 3 h run extrapolates to about USD 0.17, not 0.37. One sample only: keep the 15% margin and the guess until more clips are measured (language, speech density, JSON structure may differ from the AI Studio prompt). Owner also reports (manual test) that the model transcribed all required languages acceptably.
