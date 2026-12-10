@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Audio converter spike</title>
+<!--
+  Device spike for the audio transcription converter (design-audio-p1.md, section 4.5).
+  Standalone and unlinked. Nothing is uploaded; the file never leaves this browser tab.
+  The only network requests are two pinned libraries from jsDelivr, checked against SRI hashes.
+  The only storage is a small localStorage heartbeat (keys sth_spike_*) that shows whether a previous run died.
+-->
+<style>
+  :root { --bg:#f5f0e1; --ink:#1a2e1c; --muted:#5b6b5d; --accent:#2c5f2d; --card:#ffffff; --line:rgba(212,201,168,.55);
+          --warn:#8a5200; --bad:#a02323; --ok:#1f6b2a; --r:14px; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--ink); line-height:1.45; }
+  main { max-width:760px; margin:0 auto; padding:16px 14px 48px; }
+  h1 { font-size:1.35rem; margin:.2rem 0 .1rem; }
+  h2 { font-size:1rem; margin:0 0 .5rem; }
+  .sub { color:var(--muted); font-size:.85rem; margin:0 0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px 14px; margin:0 0 12px; }
+  details.card summary { cursor:pointer; font-weight:600; }
+  details ol, details ul { margin:.5rem 0 0 1.1rem; padding:0; font-size:.9rem; }
+  label { display:block; font-size:.8rem; color:var(--muted); margin:0 0 2px; }
+  input[type=number], select { width:100%; padding:8px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; color:var(--ink); }
+  input[type=file] { width:100%; font:inherit; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:10px 0; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; }
+  button { font:inherit; padding:9px 14px; border-radius:10px; border:1px solid var(--accent); background:#fff; color:var(--accent); cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  .bar { height:10px; background:#e9e3cf; border-radius:6px; overflow:hidden; margin:8px 0; }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:3px 12px; margin:0; font-size:.85rem; }
+  dt { color:var(--muted); } dd { margin:0; word-break:break-word; }
+  table { width:100%; border-collapse:collapse; font-size:.78rem; }
+  th, td { text-align:right; padding:4px 5px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  .tbl { overflow-x:auto; }
+  .banner { border-radius:10px; padding:9px 12px; margin:0 0 12px; font-size:.9rem; display:none; }
+  .banner.show { display:block; }
+  .banner.warn { background:#fff3d6; border:1px solid #e3c36f; color:var(--warn); }
+  .banner.bad { background:#fde7e7; border:1px solid #e3a0a0; color:var(--bad); }
+  .banner.ok { background:#e5f3e6; border:1px solid #9ccd9f; color:var(--ok); }
+  textarea { width:100%; min-height:150px; font:12px/1.35 ui-monospace,Menlo,monospace; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  audio { width:100%; margin-top:8px; }
+  .tag { display:inline-block; font-size:.72rem; padding:1px 7px; border-radius:8px; background:#eef3ea; color:var(--accent); margin-left:6px; }
+  .ok { color:var(--ok); } .no { color:var(--bad); } .na { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Audio converter spike <span class="tag">test page, not linked</span></h1>
+  <p class="sub">Does converting a long recording to small MP3 pieces work on this device? Nothing is uploaded. The file stays on your phone or computer.</p>
+
+  <div id="prev" class="banner"></div>
+
+  <details class="card">
+    <summary>How to run this test (owner instructions)</summary>
+    <ol>
+      <li>Open this page on the device to test: iPhone Safari, then Android Chrome (also a desktop browser for comparison). Close other tabs first. Charge the phone or plug it in.</li>
+      <li>Tap <b>Choose file</b> and pick a recording. Test these, in this order: an MP3 and an M4A of about 20 minutes, then about 1 hour, then about 3 hours.</li>
+      <li>Leave the settings alone. Tap <b>Start</b> and keep the screen on and this tab in front (a wake lock is requested, but iOS may ignore it). Do not switch apps.</li>
+      <li>When it says <b>Done</b>, tap <b>Play</b> on chunk 1 and listen for a few seconds; try <b>Blob and seek test</b> once per device.</li>
+      <li>Tap <b>Copy report</b> and paste the whole text back to us. Do this even when it fails. If the tab reloads or the browser kills it, open this page again: it says where the previous run died. Then copy the report from the new run (or tell us what you saw).</li>
+    </ol>
+    <p class="sub" style="margin-top:8px">Pass criteria: no crash, peak heap under 100 MB (Chrome only shows it), at least 10x real time, 16 kHz honoured, chunks of 144-byte frames. A format that says "unsupported here" is a valid result: report it.</p>
+  </details>
+
+  <section class="card">
+    <h2>This device</h2>
+    <dl id="caps"></dl>
+  </section>
+
+  <section class="card">
+    <h2>Recording</h2>
+    <label for="file">Audio file (MP3, M4A, AAC, WAV, OGG, FLAC)</label>
+    <input id="file" type="file" accept="audio/*,.m4a,.aac,.mp3,.wav,.ogg,.oga,.opus,.flac">
+    <div class="grid">
+      <div><label for="winSec">Window (seconds decoded at a time)</label><input id="winSec" type="number" min="10" max="600" step="10"></div>
+      <div><label for="chunkMin">Chunk length (minutes)</label><input id="chunkMin" type="number" min="0.5" max="31" step="0.5" value="20"></div>
+      <div><label for="searchSec">Cut search (+- seconds)</label><input id="searchSec" type="number" min="0" max="60" step="1" value="20"></div>
+    </div>
+    <div class="row">
+      <button id="start" class="primary" disabled>Start</button>
+      <button id="cancel" disabled>Cancel</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Progress <span id="state" class="tag">idle</span></h2>
+    <div class="bar"><i id="bar"></i></div>
+    <dl id="live"></dl>
+  </section>
+
+  <section class="card">
+    <h2>Chunks (upload pieces)</h2>
+    <p class="sub" id="chunkNote">Chunk k = last 6 s of the previous piece (lead) + the piece + first 6 s of the next piece (tail). Cuts sit at the quietest 100 ms within the search window, on an MP3 frame.</p>
+    <div class="tbl"><table id="chunks"><thead><tr><th>#</th><th>own start-end</th><th>lead+tail</th><th>bytes</th><th>sec</th><th>speech</th><th>frames ok</th></tr></thead><tbody></tbody></table></div>
+    <div class="row">
+      <select id="chunkSel" style="width:auto" disabled></select>
+      <button id="play" disabled>Play chunk 1</button>
+      <button id="download" disabled>Download chunk</button>
+      <button id="blobTest" disabled>Blob and seek test</button>
+    </div>
+    <audio id="player" controls preload="none"></audio>
+  </section>
+
+  <section class="card">
+    <h2>Report</h2>
+    <div class="row" style="margin-top:0"><button id="copy" disabled>Copy report</button></div>
+    <textarea id="report" readonly placeholder="The report appears here when a run ends."></textarea>
+  </section>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+// ---- constants: output is always MPEG-2 Layer III, 16 kHz, mono, 32 kbps CBR (design 4.1) ----
+const SR = 16000, KBPS = 32, SPF = 576, FB = 144, FSEC = SPF / SR; // 0.036 s, 144 bytes per frame
+const LEAD_FR = 166;               // 6 s of lead or tail, in frames (design 4.1)
+const MAX_FRAMES = 51666, MAX_BYTES = 7.5 * 1024 * 1024, MIN_LAST_SEC = 300;
+const BLOCK = 1600;                // 100 ms RMS block at 16 kHz
+const HB_KEY = 'sth_spike_hb';
+// Pinned libraries (jsDelivr, exact versions, SRI sha384 computed from the served file).
+const LIBS = {
+  lame:   { url: 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', sri: 'sha384-xuasJXVcyv3hZq0eYpelEkBC8l4yufatZXDsKuyCU2rqfhDCb+ftuE/mSfZAteiK', ver: 'lamejs 1.2.1' },
+  mp4box: { url: 'https://cdn.jsdelivr.net/npm/mp4box@0.5.4/dist/mp4box.all.min.js', sri: 'sha384-7wNMTfcI7MrKYO3SHBsGKHmFvfNxkOQglU0Khnotu1n1ZjLWx0E03sykb6UMSoMe', ver: 'mp4box 0.5.4' },
+};
+
+const $ = (id) => document.getElementById(id);
+const UA = navigator.userAgent;
+const IS_IOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_SAFARI = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(UA);
+const mmss = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+const heapNow = () => (performance && performance.memory) ? performance.memory.usedJSHeapSize : null;
+
+// ---- capabilities ----
+const AC = window.AudioContext || window.webkitAudioContext;
+const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+const caps = {
+  audioContext: !!AC, offlineAudioContext: !!OAC, webCodecs: typeof EncodedAudioChunk !== 'undefined', audioDecoder: typeof AudioDecoder !== 'undefined',
+  worker: typeof Worker !== 'undefined', wakeLock: !!navigator.wakeLock, heapApi: !!(performance && performance.memory), subtleCrypto: !!(window.crypto && crypto.subtle),
+};
+const device = { userAgent: UA, platform: navigator.platform || '', ios: IS_IOS, safariFamily: IS_SAFARI || IS_IOS, cores: navigator.hardwareConcurrency || null, deviceMemoryGB: navigator.deviceMemory || null, caps };
+
+function renderCaps() {
+  const yn = (v) => v ? '<span class="ok">yes</span>' : '<span class="no">no</span>';
+  $('caps').innerHTML = `<dt>Browser</dt><dd>${UA.replace(/</g, '&lt;')}</dd>
+    <dt>AudioContext</dt><dd>${yn(caps.audioContext)}</dd><dt>OfflineAudioContext</dt><dd>${yn(caps.offlineAudioContext)}</dd>
+    <dt>WebCodecs / AudioDecoder</dt><dd>${yn(caps.webCodecs)} / ${yn(caps.audioDecoder)}</dd><dt>Web Worker</dt><dd>${yn(caps.worker)}</dd>
+    <dt>Wake lock</dt><dd>${yn(caps.wakeLock)}</dd>
+    <dt>Heap meter</dt><dd>${caps.heapApi ? '<span class="ok">yes (Chromium performance.memory)</span>' : '<span class="na">n/a in this browser</span>'}</dd>
+    <dt>Memory / cores</dt><dd>${device.deviceMemoryGB ? device.deviceMemoryGB + ' GB' : 'n/a'} / ${device.cores || 'n/a'}</dd>`;
+}
+
+// ---- settings (defaults: 180 s desktop, 60 s on iOS and the Safari family) ----
+const qp = new URLSearchParams(location.search);
+$('winSec').value = qp.get('win') || (device.safariFamily ? 60 : 180);
+if (qp.get('chunk')) $('chunkMin').value = qp.get('chunk');
+if (qp.get('search')) $('searchSec').value = qp.get('search');
+
+// ---- heartbeat: tells a reloaded page that the previous run died ----
+const hbRead = () => { try { return JSON.parse(localStorage.getItem(HB_KEY) || 'null'); } catch (e) { return null; } };
+const hbWrite = (o) => { try { localStorage.setItem(HB_KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: the page still works */ } };
+let previousRun = null;
+(function checkPrevious() {
+  const hb = hbRead();
+  if (!hb) return;
+  if (hb.state === 'running') {
+    previousRun = { died: true, atSec: hb.posSec, window: hb.window, file: hb.file, ageSec: Math.round((Date.now() - hb.t) / 1000), format: hb.format, heapMB: hb.heapMB };
+    const el = $('prev'); el.className = 'banner bad show';
+    el.textContent = `The previous run died at ${mmss(hb.posSec)} in window ${hb.window} (${hb.file}, ${hb.format}, about ${mmss(previousRun.ageSec)} ago). The tab was probably killed or reloaded. Please tell us this device and file.`;
+  } else previousRun = { died: false, state: hb.state, file: hb.file };
+})();
+
+// ---- run state ----
+let run = null;            // current run
+let lastReport = null;
+window.__spike = { get report() { return lastReport; }, get chunks() { return run ? run.chunks : []; }, get run() { return run; } };
+
+function newReport(file, st) {
+  return { spike: 'audio-spike v1', page: location.pathname.split('/').pop(), startedAt: new Date().toISOString(), device,
+    libs: Object.fromEntries(Object.entries(LIBS).map(([k, v]) => [k, v.ver])), file: { name: file.name, size: file.size, type: file.type || '' },
+    settings: st, strategy: null, probe: null, ctx: null, timings: {}, windows: [], chunks: [], frames: null, heap: { supported: caps.heapApi, peakMB: null },
+    wakeLock: null, errors: [], previousRun, result: 'running' };
+}
+
+// ---- live display ----
+function liveRows(rows) { $('live').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); }
+function setState(s, cls) { const e = $('state'); e.textContent = s; e.className = 'tag'; }
+function updateLive() {
+  if (!run) return;
+  const el = (performance.now() - run.t0) / 1000, done = run.emitted / SR;
+  const h = heapNow(); if (h && h > run.heapPeak) run.heapPeak = h;
+  $('bar').style.width = (run.frac * 100).toFixed(1) + '%';
+  liveRows([
+    ['Position', `${mmss(done)} of about ${run.estSec ? mmss(run.estSec) : '?'} (window ${run.winIdx})`],
+    ['Elapsed', mmss(el)],
+    ['Real-time multiple', done > 0 && el > 0 ? (done / el).toFixed(1) + 'x' : '-'],
+    ['Heap now / peak', caps.heapApi ? `${mb(h || 0)} / ${mb(run.heapPeak)}` : 'n/a (not available in this browser)'],
+    ['Encoded so far', `${mb(run.bytesOut)} (${run.framesOut} frames)`],
+    ['Decoder route', run.strategy || '-'],
+  ]);
+}
+
+// ---- pinned libraries ----
+const libCache = {};
+async function libText(key) {
+  if (libCache[key]) return libCache[key];
+  const L = LIBS[key];
+  // fetch() verifies the SRI hash itself and rejects on a mismatch
+  const r = await fetch(L.url, { integrity: L.sri, mode: 'cors', credentials: 'omit' });
+  if (!r.ok) throw new Error(`${L.ver}: HTTP ${r.status}`);
+  return (libCache[key] = await r.text());
+}
+async function loadMp4box() {
+  if (window.MP4Box) return;
+  const url = URL.createObjectURL(new Blob([await libText('mp4box')], { type: 'text/javascript' }));
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = url; s.onload = res; s.onerror = () => rej(new Error('mp4box failed to load')); document.head.appendChild(s); });
+  URL.revokeObjectURL(url);
+}
+
+// ---- encoder worker: lamejs, CBR 32 kbps, returns whole validated frames only ----
+function workerMain() {
+  let enc = null, carry = new Uint8Array(0), frames = 0, bad = 0, padded = 0, encMs = 0;
+  function frameCheck(chunk) { // keep whole 144-byte frames; validate every header (MPEG-2, Layer III, 32 kbps, 16 kHz, no padding, mono)
+    const all = new Uint8Array(carry.length + chunk.length); all.set(carry, 0); all.set(chunk, carry.length);
+    const n = Math.floor(all.length / 144) * 144;
+    for (let i = 0; i < n; i += 144) {
+      const ok = all[i] === 0xFF && (all[i + 1] & 0xFE) === 0xF2 && (all[i + 2] & 0xFE) === 0x48 && (all[i + 3] & 0xC0) === 0xC0;
+      if (!ok) bad++;
+      if ((all[i + 2] & 2) !== 0) padded++;
+      frames++;
+    }
+    carry = all.slice(n);
+    return all.slice(0, n);
+  }
+  onmessage = (e) => {
+    const m = e.data;
+    try {
+      if (m.t === 'init') { enc = new lamejs.Mp3Encoder(1, m.sr, m.kbps); postMessage({ t: 'ok', id: m.id }); }
+      else if (m.t === 'feed') {
+        const t0 = performance.now(), s = m.pcm, parts = []; let total = 0;
+        for (let i = 0; i < s.length; i += 1152) { const o = enc.encodeBuffer(s.subarray(i, i + 1152)); if (o.length) { parts.push(o); total += o.length; } }
+        const buf = new Uint8Array(total); let p = 0; for (const o of parts) { buf.set(o, p); p += o.length; }
+        encMs += performance.now() - t0;
+        const out = frameCheck(buf);
+        postMessage({ t: 'frames', id: m.id, bytes: out, frames, bad, padded, encMs }, [out.buffer]);
+      } else if (m.t === 'flush') {
+        const o = enc.flush(); const out = frameCheck(new Uint8Array(o.buffer, o.byteOffset, o.length));
+        postMessage({ t: 'frames', id: m.id, bytes: out, frames, bad, padded, encMs, leftover: carry.length }, [out.buffer]);
+      }
+    } catch (err) { postMessage({ t: 'error', id: m.id, msg: String(err && err.message || err) }); }
+  };
+}
+async function makeWorker() {
+  const src = (await libText('lame')) + '\n;(' + workerMain.toString() + ')();';
+  const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  const w = new Worker(url); URL.revokeObjectURL(url);
+  let seq = 0; const pend = new Map();
+  w.onmessage = (e) => { const p = pend.get(e.data.id); if (!p) return; pend.delete(e.data.id); e.data.t === 'error' ? p.rej(new Error('encoder: ' + e.data.msg)) : p.res(e.data); };
+  w.onerror = (e) => { for (const p of pend.values()) p.rej(new Error('encoder worker error: ' + (e.message || 'unknown'))); pend.clear(); };
+  const call = (msg, tr) => new Promise((res, rej) => { const id = ++seq; pend.set(id, { res, rej }); w.postMessage({ ...msg, id }, tr || []); });
+  return { call, kill: () => w.terminate() };
+}
+
+// ---- byte helpers ----
+const readSlice = async (file, a, b) => new Uint8Array(await file.slice(a, Math.min(b, file.size)).arrayBuffer());
+function concat(list) { let n = 0; for (const u of list) n += u.length; const o = new Uint8Array(n); let p = 0; for (const u of list) { o.set(u, p); p += u.length; } return o; }
+const u32be = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+const u32le = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
+const ascii = (b, i, n) => String.fromCharCode(...b.subarray(i, i + n));
+
+// ---- decoding and PCM utilities ----
+let actx = null;
+function getCtx() {
+  if (actx) return actx;
+  let honoured = true;
+  try { actx = new AC({ sampleRate: SR }); } catch (e) { actx = new AC(); honoured = false; }
+  if (actx.sampleRate !== SR) honoured = false;
+  run.report.ctx = { requestedRate: SR, actualRate: actx.sampleRate, honoured16k: honoured, state: actx.state };
+  return actx;
+}
+function decodeBytes(u8) { // -> AudioBuffer. decodeAudioData detaches its input, so hand it a private copy.
+  const ab = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+  return new Promise((res, rej) => { const p = getCtx().decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); });
+}
+function downmix(chans) { // average; if the channels cancel (mid RMS under 25% of the louder one) use the louder one
+  if (chans.length === 1) return chans[0];
+  const n = chans[0].length, rms = (a) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length || 1)); };
+  const mid = new Float32Array(n), k = 1 / chans.length;
+  for (let c = 0; c < chans.length; c++) { const a = chans[c]; for (let i = 0; i < n; i++) mid[i] += a[i] * k; }
+  if (chans.length === 2) { const l = rms(chans[0]), r = rms(chans[1]), loud = Math.max(l, r); if (loud > 0 && rms(mid) < 0.25 * loud) return l >= r ? chans[0] : chans[1]; }
+  return mid;
+}
+async function toRate16k(mono, rate) { // resample mono to 16 kHz: OfflineAudioContext, else a plain JS box/linear fallback
+  if (rate === SR) return mono;
+  if (OAC && mono.length > 0) {
+    try {
+      const oc = new OAC(1, Math.max(1, Math.round(mono.length * SR / rate)), SR);
+      const buf = oc.createBuffer(1, mono.length, rate); buf.copyToChannel(mono, 0);
+      const src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
+      return (await oc.startRendering()).getChannelData(0).slice();
+    } catch (e) { run.report.errors.push('OfflineAudioContext resample failed, JS fallback used: ' + e.message); }
+  }
+  const n = Math.floor(mono.length * SR / rate), out = new Float32Array(n), ratio = rate / SR;
+  for (let i = 0; i < n; i++) { const a = i * ratio, b = Math.min(mono.length, (i + 1) * ratio); let s = 0, c = 0; for (let j = Math.floor(a); j < Math.max(b, a + 1) && j < mono.length; j++) { s += mono[j]; c++; } out[i] = c ? s / c : 0; }
+  return out;
+}
+const bufToChans = (ab) => Array.from({ length: ab.numberOfChannels }, (_, c) => ab.getChannelData(c));
+function dropFront(chans, n) { return n > 0 ? chans.map((c) => c.subarray(Math.min(n, c.length))) : chans; }
+
+// ================= format sources =================
+// Every source yields windows { chans[], sr, startSec, durSec, bytePos, note } and decodes at most one window at a time.
+// startSec/durSec come from the container (frame counts, sample counts), never from the decoder, so the timeline is exact.
+
+// ---- MP3 ----
+function mp3Hdr(b, i) {
+  if (i + 4 > b.length || b[i] !== 0xFF || (b[i + 1] & 0xE0) !== 0xE0) return null;
+  const vb = (b[i + 1] >> 3) & 3, lb = (b[i + 1] >> 1) & 3; if (vb === 1 || lb !== 1) return null; // Layer III only
+  const bi = b[i + 2] >> 4, si = (b[i + 2] >> 2) & 3, pad = (b[i + 2] >> 1) & 1; if (bi === 0 || bi === 15 || si === 3) return null;
+  const v1 = vb === 3, sr = (v1 ? [44100, 48000, 32000] : vb === 2 ? [22050, 24000, 16000] : [11025, 12000, 8000])[si];
+  const br = (v1 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[bi] * 1000;
+  const spf = v1 ? 1152 : 576; // the version bits decide, never a fixed 1152 (design M3)
+  return { v1, sr, br, spf, ch: (b[i + 3] >> 6) === 3 ? 1 : 2, len: Math.floor((v1 ? 144 : 72) * br / sr) + pad, version: v1 ? 'MPEG-1' : vb === 2 ? 'MPEG-2' : 'MPEG-2.5' };
+}
+function mp3Sync(b, from, to) { // first header at or after from that is followed by another valid header (or the end)
+  for (let i = from; i < Math.min(to, b.length - 4); i++) { const h = mp3Hdr(b, i); if (h && (i + h.len + 4 > b.length || mp3Hdr(b, i + h.len))) return i; }
+  return -1;
+}
+async function probeMp3(file, head) {
+  let p = 0, id3 = 0;
+  if (ascii(head, 0, 3) === 'ID3') { id3 = 10 + (((head[6] & 127) << 21) | ((head[7] & 127) << 14) | ((head[8] & 127) << 7) | (head[9] & 127)) + ((head[5] & 16) ? 10 : 0); p = id3; }
+  let b = head.length > p + 4096 ? head.subarray(p) : await readSlice(file, p, p + 262144);
+  const at = mp3Sync(b, 0, 262144); if (at < 0) throw new Error('no MP3 frame found');
+  const h = mp3Hdr(b, at), first = p + at;
+  const side = h.v1 ? (h.ch === 1 ? 17 : 32) : (h.ch === 1 ? 9 : 17), x = at + 4 + side;
+  const tag = ascii(b, x, 4); let frames = null, xingFrame = false;
+  if (tag === 'Xing' || tag === 'Info') { xingFrame = true; if (b[x + 7] & 1) frames = u32be(b, x + 8); } else if (ascii(b, at + 36, 4) === 'VBRI') { xingFrame = true; frames = u32be(b, at + 36 + 14); }
+  const start = first + (xingFrame ? h.len : 0);
+  const estSec = frames ? frames * h.spf / h.sr : (file.size - start) * 8 / h.br;
+  return { format: 'mp3', info: { version: h.version, sampleRate: h.sr, channels: h.ch, bitrateKbps: h.br / 1000, samplesPerFrame: h.spf, id3Bytes: id3, firstFrameAt: start, xingOrInfoFrame: xingFrame, vbrFrames: frames, estDurationSec: +estSec.toFixed(2) }, start, estSec };
+}
+function mp3Source(file, pr) {
+  return { format: 'mp3', info: pr.info, estSec: pr.estSec, strategy: 'MP3: frame-walk slices, 3 priming frames dropped, decodeAudioData per window',
+    async *windows(winSec) {
+      let pos = pr.start, t = 0, pre = [], done = 0;
+      while (pos < file.size) {
+        const sliceStart = pre.length ? pre[0].off : pos, preBytes = pos - sliceStart;
+        const h0 = mp3Hdr(await readSlice(file, pos, pos + 4), 0); // find the rate for sizing the read
+        let est = h0 ? Math.ceil((winSec + 2) * h0.br / 8 * 1.15) + 16384 : 1 << 20;
+        let buf = await readSlice(file, sliceStart, pos + est), i = preBytes, frames = [], sec = 0, lost = false;
+        while (sec < winSec) {
+          let h = mp3Hdr(buf, i);
+          if (!h && i + 4 <= buf.length) { const j = mp3Sync(buf, i, i + 65536); if (j < 0) { if (buf.length - i > 4096 && sliceStart + buf.length < file.size) lost = true; break; } i = j; h = mp3Hdr(buf, i); }
+          if (!h) break;
+          if (i + h.len > buf.length) { // frame cut by the slice: read on, or stop at the end of the file
+            if (sliceStart + buf.length >= file.size) break;
+            buf = concat([buf, await readSlice(file, sliceStart + buf.length, sliceStart + buf.length + 262144)]); continue;
+          }
+          frames.push({ off: sliceStart + i, len: h.len, sec: h.spf / h.sr, sr: h.sr, spf: h.spf }); sec += h.spf / h.sr; i += h.len;
+        }
+        if (!frames.length) { if (lost) throw new Error(`MP3 sync lost near byte ${pos}`); break; }
+        const preSec = pre.reduce((a, f) => a + f.sec, 0), bytes = buf.subarray(0, i);
+        const ab = await decodeBytes(bytes), sr = ab.sampleRate;
+        const chans = dropFront(bufToChans(ab), Math.round(preSec * sr));
+        yield { chans, sr, startSec: t, durSec: sec, bytePos: sliceStart + i, note: `${frames.length} frames` };
+        pre = frames.slice(-3).map((f) => ({ off: f.off, len: f.len, sec: f.sec })); pos = sliceStart + i; t += sec; done++;
+        buf = null;
+      }
+    } };
+}
+
+// ---- WAV: header parse, then PCM read straight from slices (no decoder) ----
+async function probeWav(file, head) {
+  let p = 12, fmt = null, data = null, b = head, base = 0;
+  while (!data) {
+    if (p + 8 > base + b.length) { base = p; b = await readSlice(file, p, p + 65536); if (b.length < 8) break; }
+    const id = ascii(b, p - base, 4), sz = u32le(b, p - base + 4);
+    if (id === 'fmt ') { let tag = b[p - base + 8] | (b[p - base + 9] << 8); if (tag === 0xFFFE) tag = b[p - base + 8 + 24] | (b[p - base + 8 + 25] << 8);
+      fmt = { tag, ch: b[p - base + 10] | (b[p - base + 11] << 8), rate: u32le(b, p - base + 12), align: b[p - base + 20] | (b[p - base + 21] << 8), bits: b[p - base + 22] | (b[p - base + 23] << 8) }; }
+    if (id === 'data') { data = { off: p + 8, len: (sz === 0xFFFFFFFF || p + 8 + sz > file.size) ? file.size - (p + 8) : sz }; break; }
+    p += 8 + sz + (sz & 1);
+  }
+  if (!fmt || !data) throw new Error('WAV: fmt or data chunk not found');
+  if (!((fmt.tag === 1 && [8, 16, 24, 32].includes(fmt.bits)) || (fmt.tag === 3 && fmt.bits === 32))) throw new Error(`WAV: unsupported encoding (tag ${fmt.tag}, ${fmt.bits} bit)`);
+  const frames = Math.floor(data.len / fmt.align);
+  return { format: 'wav', info: { sampleRate: fmt.rate, channels: fmt.ch, bits: fmt.bits, float: fmt.tag === 3, dataOffset: data.off, frames, durationSec: +(frames / fmt.rate).toFixed(3) }, fmt, data, frames, estSec: frames / fmt.rate };
+}
+function wavSource(file, pr) {
+  const { fmt, data, frames } = pr;
+  return { format: 'wav', info: pr.info, estSec: pr.estSec, strategy: 'WAV: header + PCM slices read in 8 MB pieces (no decoder), OfflineAudioContext resample',
+    async *windows(winSec) {
+      const per = Math.max(1, Math.round(winSec * fmt.rate)); let f0 = 0;
+      while (f0 < frames) {
+        const n = Math.min(per, frames - f0), chans = Array.from({ length: fmt.ch }, () => new Float32Array(n));
+        const stepFr = Math.max(1, Math.floor(8388608 / fmt.align));
+        for (let k = 0; k < n; k += stepFr) {
+          const m = Math.min(stepFr, n - k), u = await readSlice(file, data.off + (f0 + k) * fmt.align, data.off + (f0 + k + m) * fmt.align);
+          const dv = new DataView(u.buffer, u.byteOffset, u.byteLength), bps = fmt.bits / 8;
+          for (let i = 0; i < m; i++) for (let c = 0; c < fmt.ch; c++) {
+            const o = (i * fmt.ch + c) * bps; let v;
+            if (fmt.tag === 3) v = dv.getFloat32(o, true); else if (fmt.bits === 16) v = dv.getInt16(o, true) / 32768; else if (fmt.bits === 8) v = (dv.getUint8(o) - 128) / 128;
+            else if (fmt.bits === 24) v = ((dv.getInt8(o + 2) << 16) | (dv.getUint8(o + 1) << 8) | dv.getUint8(o)) / 8388608; else v = dv.getInt32(o, true) / 2147483648;
+            chans[c][k + i] = v;
+          }
+        }
+        yield { chans, sr: fmt.rate, startSec: f0 / fmt.rate, durSec: n / fmt.rate, bytePos: data.off + (f0 + n) * fmt.align, note: `${n} PCM frames` };
+        f0 += n;
+      }
+    } };
+}
+
+// ---- AAC (ADTS and M4A/MP4): one sample table, two decode routes ----
+const AAC_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+async function probeAdts(file, head) {
+  // walk every ADTS header (reads the file once, in 8 MB slices) to build the sample table
+  const off = [], size = [], hdrLen = []; let pos = 0, sr = 0, ch = 0, aot = 0, fi = 0;
+  if (ascii(head, 0, 3) === 'ID3') pos = 10 + (((head[6] & 127) << 21) | ((head[7] & 127) << 14) | ((head[8] & 127) << 7) | (head[9] & 127));
+  while (pos < file.size) {
+    const b = await readSlice(file, pos, pos + 8388608); let i = 0;
+    while (i + 7 <= b.length) {
+      if (b[i] !== 0xFF || (b[i + 1] & 0xF6) !== 0xF0) { i++; continue; }
+      const len = ((b[i + 3] & 3) << 11) | (b[i + 4] << 3) | (b[i + 5] >> 5), hl = (b[i + 1] & 1) ? 7 : 9;
+      if (len < hl || i + len > b.length) break;
+      if (!sr) { aot = (b[i + 2] >> 6) + 1; fi = (b[i + 2] >> 2) & 15; sr = AAC_RATES[fi]; ch = ((b[i + 2] & 1) << 2) | (b[i + 3] >> 6); }
+      off.push(pos + i + hl); size.push(len - hl); hdrLen.push(hl); i += len;
+    }
+    if (i === 0) break; pos += i; if (b.length < 8388608 && i + 7 > b.length - 0) break;
+  }
+  if (!off.length) throw new Error('no ADTS frame found');
+  const asc = new Uint8Array([(aot << 3) | (fi >> 1), ((fi & 1) << 7) | (ch << 3)]);
+  return { format: 'aac-adts', table: { off, size, dur: 1024 / sr, count: off.length }, track: { codec: 'mp4a.40.' + aot, sampleRate: sr, channels: ch, asc, description: null },
+    info: { sampleRate: sr, channels: ch, frames: off.length, durationSec: +(off.length * 1024 / sr).toFixed(2) }, estSec: off.length * 1024 / sr };
+}
+async function probeMp4(file) {
+  await loadMp4box();
+  // walk top-level boxes with 16-byte reads (moov can be at the end), read only ftyp + moov
+  let off = 0, moov = null, ftyp = null;
+  while (off < file.size) {
+    const h = await readSlice(file, off, off + 16); if (h.length < 8) break;
+    let size = u32be(h, 0), hl = 8; const type = ascii(h, 4, 4);
+    if (size === 1) { size = u32be(h, 8) * 4294967296 + u32be(h, 12); hl = 16; } else if (size === 0) size = file.size - off;
+    if (size < hl) throw new Error('bad MP4 box at ' + off);
+    if (type === 'moov') moov = { off, size }; if (type === 'ftyp') ftyp = { off, size };
+    off += size;
+  }
+  if (!moov) throw new Error('MP4: no moov box (file damaged or not an MP4)');
+  const parts = []; if (ftyp) parts.push(await readSlice(file, ftyp.off, ftyp.off + ftyp.size)); parts.push(await readSlice(file, moov.off, moov.off + moov.size));
+  const all = concat(parts), ab = all.buffer.slice(all.byteOffset, all.byteOffset + all.byteLength); ab.fileStart = 0;
+  const mf = MP4Box.createFile(); let info = null; mf.onError = (e) => { throw new Error('mp4box: ' + e); }; mf.onReady = (i) => { info = i; };
+  mf.appendBuffer(ab); mf.flush();
+  if (!info || !info.audioTracks.length) throw new Error(info && info.videoTracks.length ? 'MP4 has no audio track' : 'MP4: no audio track found');
+  const t = info.audioTracks[0], trak = mf.getTrackById(t.id), s = trak.samples, n = s.length;
+  const e0 = trak.mdia.minf.stbl.stsd.entries[0], dsc = e0.esds && e0.esds.esd.descs[0] && e0.esds.esd.descs[0].descs[0];
+  const asc = dsc ? new Uint8Array(dsc.data) : null, off2 = new Array(n), size = new Array(n), dts = new Array(n);
+  for (let i = 0; i < n; i++) { off2[i] = s[i].offset; size[i] = s[i].size; dts[i] = s[i].dts / s[i].timescale; }
+  return { format: 'mp4', table: { off: off2, size, dts, count: n, dur: s[0].duration / s[0].timescale },
+    track: { codec: t.codec, sampleRate: t.audio.sample_rate, channels: t.audio.channel_count, asc, description: asc },
+    info: { brand: ftyp ? ascii(await readSlice(file, ftyp.off + 8, ftyp.off + 12), 0, 4) : '', codec: t.codec, sampleRate: t.audio.sample_rate, channels: t.audio.channel_count, samples: n, moovBytes: moov.size, moovAt: moov.off, durationSec: +(t.duration / t.timescale).toFixed(2) },
+    estSec: t.duration / t.timescale };
+}
+function adtsHeader(asc, payload) { // ADTS header for one raw AAC sample, built from the two-byte AudioSpecificConfig
+  const aot = asc[0] >> 3, fi = ((asc[0] & 7) << 1) | (asc[1] >> 7), ch = (asc[1] >> 3) & 15, len = payload + 7;
+  return new Uint8Array([0xFF, 0xF1, ((aot - 1) << 6) | (fi << 2) | (ch >> 2), ((ch & 3) << 6) | (len >> 11), (len >> 3) & 255, ((len & 7) << 5) | 0x1F, 0xFC]);
+}
+async function aacSource(file, pr) {
+  const T = pr.table, tr = pr.track, isMp4 = pr.format === 'mp4';
+  let route = null, routeNote = '';
+  const cfg = { codec: tr.codec, sampleRate: tr.sampleRate, numberOfChannels: tr.channels, ...(tr.description ? { description: tr.description } : {}) };
+  if (caps.audioDecoder) { try { const s = await AudioDecoder.isConfigSupported(cfg); if (s && s.supported) route = 'webcodecs'; else routeNote = 'AudioDecoder does not support ' + tr.codec; } catch (e) { routeNote = 'isConfigSupported failed: ' + e.message; } }
+  else routeNote = 'no AudioDecoder';
+  if (qp.get('route') === 'adts') { route = null; routeNote = 'forced by ?route=adts'; } // test hook for the fallback
+  if (!route) route = 'decodeAudioData-adts'; // ADTS-wrapped slice (deviation from the design's rebuilt fragmented MP4, see report)
+  const sampleStart = (i) => isMp4 ? T.dts[i] : i * T.dur;
+  const PRE = 2; // two priming samples before every window, their output is dropped
+  async function decodeWebCodecs(from, to, startSec) {
+    const lo = Math.max(0, from - PRE), a = T.off[lo], b = T.off[to - 1] + T.size[to - 1], buf = await readSlice(file, a, b), outs = []; let err = null;
+    const dec = new AudioDecoder({ output: (ad) => { const n = ad.numberOfFrames, ch = ad.numberOfChannels, arr = [];
+      try { for (let c = 0; c < ch; c++) { const f = new Float32Array(n); ad.copyTo(f, { planeIndex: c, format: 'f32-planar' }); arr.push(f); } outs.push({ ts: ad.timestamp / 1e6, sr: ad.sampleRate, arr }); } catch (e) { err = e; } ad.close(); }, error: (e) => { err = e; } });
+    dec.configure(cfg);
+    for (let i = lo; i < to; i++) dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round(sampleStart(i) * 1e6), data: buf.subarray(T.off[i] - a, T.off[i] - a + T.size[i]) }));
+    await dec.flush(); dec.close(); if (err) throw err;
+    const keep = outs.filter((o) => o.ts >= startSec - 1e-4), sr = outs.length ? outs[0].sr : tr.sampleRate, nch = keep.length ? keep[0].arr.length : 1;
+    const chans = Array.from({ length: nch }, (_, c) => concat(keep.map((o) => o.arr[c] ? new Uint8Array(o.arr[c].buffer) : new Uint8Array(0))));
+    return { chans: chans.map((u) => new Float32Array(u.buffer, u.byteOffset, u.byteLength / 4)), sr };
+  }
+  async function decodeAdtsWrapped(from, to) {
+    const lo = Math.max(0, from - PRE), parts = [];
+    if (!isMp4) { const a = T.off[lo] - 7, b = T.off[to - 1] + T.size[to - 1]; parts.push(await readSlice(file, a, b)); } // ADTS source: slice as it is (headers are 7 bytes, or 9 with CRC: slice from the first header)
+    else { const a = T.off[lo], b = T.off[to - 1] + T.size[to - 1], buf = await readSlice(file, a, b); for (let i = lo; i < to; i++) { parts.push(adtsHeader(tr.asc, T.size[i])); parts.push(buf.subarray(T.off[i] - a, T.off[i] - a + T.size[i])); } }
+    const ab = await decodeBytes(concat(parts)), sr = ab.sampleRate;
+    return { chans: dropFront(bufToChans(ab), Math.round((from - lo) * T.dur * sr)), sr };
+  }
+  return { format: pr.format === 'mp4' ? 'm4a' : 'aac', info: { ...pr.info, route, routeNote }, estSec: pr.estSec,
+    strategy: route === 'webcodecs' ? 'AAC: sample table (' + (isMp4 ? 'mp4box moov' : 'ADTS walk') + ') + WebCodecs AudioDecoder' : 'AAC: sample table + decodeAudioData on ADTS-wrapped slice (' + (routeNote || 'no WebCodecs') + ')',
+    async *windows(winSec) {
+      let i = 0; const n = T.count;
+      while (i < n) {
+        const t0 = sampleStart(i); let j = i + 1; while (j < n && sampleStart(j) - t0 < winSec) j++;
+        let out;
+        try { out = route === 'webcodecs' ? await decodeWebCodecs(i, j, t0) : await decodeAdtsWrapped(i, j); }
+        catch (e) { throw Object.assign(new Error('unsupported here: this browser cannot decode this AAC audio (' + (routeNote || route) + '; ' + (e.message || e) + ')'), { unsupported: true }); }
+        const end = j < n ? sampleStart(j) : sampleStart(n - 1) + T.dur;
+        yield { chans: out.chans, sr: out.sr, startSec: t0, durSec: end - t0, bytePos: T.off[j - 1] + T.size[j - 1], note: `${j - i} samples` };
+        i = j;
+      }
+    } };
+}
+
+// ---- OGG (Vorbis, Opus): header pages + a run of whole pages, granule positions give the exact length ----
+function oggPage(b, i) {
+  if (i + 27 > b.length || ascii(b, i, 4) !== 'OggS' || b[i + 4] !== 0) return null;
+  const ns = b[i + 26]; if (i + 27 + ns > b.length) return null; let body = 0; for (let k = 0; k < ns; k++) body += b[i + 27 + k];
+  const lo = u32le(b, i + 6), hi = u32le(b, i + 10), neg = lo === 0xFFFFFFFF && hi === 0xFFFFFFFF;
+  return { len: 27 + ns + body, gran: neg ? -1 : hi * 4294967296 + lo, flags: b[i + 5], hdr: 27 + ns };
+}
+async function probeOgg(file, head) {
+  const p0 = oggPage(head, 0); if (!p0) throw new Error('OGG: bad first page');
+  const pl = head.subarray(p0.hdr, p0.len); let kind, rate, ch;
+  if (pl[0] === 1 && ascii(pl, 1, 6) === 'vorbis') { kind = 'vorbis'; ch = pl[11]; rate = u32le(pl, 12); }
+  else if (ascii(pl, 0, 8) === 'OpusHead') { kind = 'opus'; ch = pl[9]; rate = 48000; } // Opus granules are always 48 kHz
+  else throw new Error('OGG: only Vorbis and Opus are handled');
+  // end of the header pages = first page with a positive granule
+  let pos = 0, hdrEnd = 0; for (let n = 0; n < 8; n++) { const b = await readSlice(file, pos, pos + 65536), p = oggPage(b, 0); if (!p) break; if (p.gran > 0) { hdrEnd = pos; break; } pos += p.len; }
+  if (!hdrEnd) throw new Error('OGG: audio pages not found');
+  const tail = await readSlice(file, Math.max(0, file.size - 262144), file.size); let last = 0;
+  for (let i = 0; i < tail.length - 27; i++) { if (tail[i] === 0x4F && ascii(tail, i, 4) === 'OggS') { const p = oggPage(tail, i); if (p && p.gran > last) last = p.gran; } }
+  return { format: 'ogg', kind, rate, ch, hdrEnd, totalGran: last, estSec: last / rate, info: { codec: kind, sampleRate: rate, channels: ch, headerBytes: hdrEnd, durationSec: +(last / rate).toFixed(2) } };
+}
+function oggSource(file, pr) {
+  return { format: 'ogg', info: pr.info, estSec: pr.estSec, strategy: 'OGG ' + pr.kind + ': header pages + whole pages, granule-exact length, decodeAudioData per window',
+    async *windows(winSec) {
+      const header = await readSlice(file, 0, pr.hdrEnd), per = winSec * pr.rate; let pos = pr.hdrEnd, g0 = 0, prevPages = []; // prevPages: last pages of the previous window (preroll)
+      while (pos < file.size) {
+        let buf = await readSlice(file, pos, pos + Math.max(1 << 20, Math.ceil(per * 3.2 / pr.rate * 20000))), i = 0, g = g0, pages = [];
+        for (;;) {
+          let p = oggPage(buf, i);
+          if (!p || i + p.len > buf.length) { if (pos + buf.length >= file.size) break; buf = concat([buf, await readSlice(file, pos + buf.length, pos + buf.length + (2 << 20))]); continue; }
+          if (p.gran >= 0 && (g - g0 >= per)) { const nx = oggPage(buf, i); if (!(nx.flags & 1)) break; } // window ends on a page whose successor is not a continuation
+          pages.push({ off: pos + i, len: p.len, gran: p.gran }); if (p.gran >= 0) g = p.gran; i += p.len;
+          if (i >= buf.length) { if (pos + buf.length >= file.size) break; }
+        }
+        if (!pages.length) break;
+        const preBytes = prevPages.reduce((a, q) => a + q.len, 0), preStart = prevPages.length ? prevPages[0].off : pos;
+        const body = await readSlice(file, preStart, pos + i), data = concat([header, body]);
+        const ab = await decodeBytes(data), sr = ab.sampleRate;
+        const preSamp = prevPages.length ? (g0 - (prevPages[0].g0)) : 0; // samples covered by the preroll pages
+        const chans = dropFront(bufToChans(ab), Math.round(preSamp / pr.rate * sr));
+        const dur = (g - g0) / pr.rate;
+        yield { chans, sr, startSec: g0 / pr.rate, durSec: dur, bytePos: pos + i, note: `${pages.length} pages` };
+        prevPages = pages.slice(-2).map((q, k, arr) => ({ off: q.off, len: q.len, g0: (k === 0 ? (pages.length > 2 ? pages[pages.length - 3].gran : g0) : arr[0].gran) }));
+        // the preroll is the last two pages; g0 of the first of them is the granule before it
+        g0 = g; pos += i;
+      }
+    } };
+}
+
+// ---- FLAC: STREAMINFO + header, windows cut at CRC-8-checked frame headers, exact length from frame numbers ----
+const crc8 = (b, a, z) => { let c = 0; for (let i = a; i < z; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = (c & 0x80) ? ((c << 1) ^ 7) & 255 : (c << 1) & 255; } return c; };
+function flacFrame(b, i, fixedBs) { // -> { pos (first sample number), len } or null
+  if (i + 8 > b.length || b[i] !== 0xFF || (b[i + 1] & 0xFE) !== 0xF8 || (b[i + 3] & 1)) return null;
+  const strat = b[i + 1] & 1, bsc = b[i + 2] >> 4, rc = b[i + 2] & 15; if (bsc === 0 || rc === 15) return null;
+  let p = i + 4; const f = b[p]; let nb = f < 0x80 ? 0 : f < 0xE0 ? 1 : f < 0xF0 ? 2 : f < 0xF8 ? 3 : f < 0xFC ? 4 : f < 0xFE ? 5 : 6;
+  if (f >= 0x80 && f < 0xC0) return null; let v = nb === 0 ? f : f & (0x3F >> nb);
+  for (let k = 1; k <= nb; k++) { if ((b[p + k] & 0xC0) !== 0x80) return null; v = v * 64 + (b[p + k] & 63); } p += nb + 1;
+  if (bsc === 6) p += 1; else if (bsc === 7) p += 2; if (rc === 12) p += 1; else if (rc === 13 || rc === 14) p += 2;
+  if (p >= b.length || crc8(b, i, p) !== b[p]) return null;
+  return { pos: strat ? v : v * fixedBs, hdr: p + 1 - i };
+}
+async function probeFlac(file, head) {
+  let p = 4, si = null, last = false;
+  while (!last) { if (p + 4 > head.length) throw new Error('FLAC: metadata too long to probe'); last = !!(head[p] & 128); const type = head[p] & 127, len = (head[p + 1] << 16) | (head[p + 2] << 8) | head[p + 3];
+    if (type === 0) si = head.subarray(p + 4, p + 4 + len); p += 4 + len; }
+  if (!si) throw new Error('FLAC: STREAMINFO missing');
+  const minBs = (si[0] << 8) | si[1], maxBs = (si[2] << 8) | si[3], rate = (si[10] << 12) | (si[11] << 4) | (si[12] >> 4), ch = ((si[12] >> 1) & 7) + 1, bits = (((si[12] & 1) << 4) | (si[13] >> 4)) + 1;
+  const total = (si[13] & 15) * 4294967296 + u32be(si, 14);
+  return { format: 'flac', hdrEnd: p, rate, ch, bits, minBs, maxBs, total, estSec: total ? total / rate : (file.size - p) / (rate * ch * bits / 8 / 2),
+    info: { sampleRate: rate, channels: ch, bits, blockSize: minBs === maxBs ? minBs : minBs + '-' + maxBs, totalSamples: total, durationSec: total ? +(total / rate).toFixed(2) : null } };
+}
+function flacSource(file, pr) {
+  const fixedBs = pr.minBs === pr.maxBs ? pr.minBs : 0;
+  return { format: 'flac', info: pr.info, estSec: pr.estSec, strategy: 'FLAC: STREAMINFO header + CRC-8 verified frame cuts, decodeAudioData per window',
+    async *windows(winSec) {
+      const header = await readSlice(file, 0, pr.hdrEnd), per = winSec * pr.rate; let pos = pr.hdrEnd, s0 = 0;
+      const bps = Math.max(1, (file.size - pr.hdrEnd) / (pr.estSec || 1));
+      while (pos < file.size) {
+        let want = Math.ceil(per / pr.rate * bps * 1.3) + 65536, buf = await readSlice(file, pos, pos + want), endAt = -1, endS = 0;
+        for (let tries = 0; tries < 6 && endAt < 0; tries++) {
+          for (let i = 1; i + 8 < buf.length; i++) { if (buf[i] !== 0xFF) continue; const f = flacFrame(buf, i, fixedBs || 4096); if (f && f.pos - s0 >= per) { endAt = i; endS = f.pos; break; } }
+          if (endAt < 0) { if (pos + buf.length >= file.size) break; buf = concat([buf, await readSlice(file, pos + buf.length, pos + buf.length + want)]); }
+        }
+        let bytes, durS; if (endAt < 0) { bytes = buf; durS = pr.total ? pr.total - s0 : null; } else { bytes = buf.subarray(0, endAt); durS = endS - s0; }
+        const ab = await decodeBytes(concat([header, bytes])), sr = ab.sampleRate;
+        if (durS === null) durS = Math.round(ab.length / sr * pr.rate); // unknown total: the decoder's length is the only truth
+        yield { chans: bufToChans(ab), sr, startSec: s0 / pr.rate, durSec: durS / pr.rate, bytePos: pos + bytes.length, note: `${(bytes.length / 1048576).toFixed(1)} MB` };
+        pos += bytes.length; s0 += durS; if (endAt < 0) break;
+      }
+    } };
+}
+
+// ---- format detection by content, not by file name ----
+async function openSource(file) {
+  const head = await readSlice(file, 0, 65536), ext = (file.name.split('.').pop() || '').toLowerCase();
+  let kind = null, p = 0;
+  if (ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 4) === 'WAVE') kind = 'wav';
+  else if (ascii(head, 0, 4) === 'OggS') kind = 'ogg';
+  else if (ascii(head, 0, 4) === 'fLaC') kind = 'flac';
+  else if (ascii(head, 4, 4) === 'ftyp') kind = 'mp4';
+  else {
+    if (ascii(head, 0, 3) === 'ID3') p = 10 + (((head[6] & 127) << 21) | ((head[7] & 127) << 14) | ((head[8] & 127) << 7) | (head[9] & 127));
+    const b = p + 8 < head.length ? head.subarray(p) : await readSlice(file, p, p + 65536);
+    if (b[0] === 0xFF && (b[1] & 0xF6) === 0xF0) kind = 'adts'; else kind = 'mp3';
+  }
+  run.report.probe = { detectedFormat: kind, extension: ext, mime: file.type || '' };
+  if (kind === 'mp3') { const pr = await probeMp3(file, head); return mp3Source(file, pr); }
+  if (kind === 'wav') { const pr = await probeWav(file, head); return wavSource(file, pr); }
+  if (kind === 'ogg') { const pr = await probeOgg(file, head); return oggSource(file, pr); }
+  if (kind === 'flac') { const pr = await probeFlac(file, head); return flacSource(file, pr); }
+  if (kind === 'adts') return aacSource(file, await probeAdts(file, head));
+  return aacSource(file, await probeMp4(file));
+}
+
+// ================= the conversion run =================
+function fit(a, n) { if (a.length === n) return a; const o = new Float32Array(n); o.set(a.subarray(0, Math.min(n, a.length))); return o; }
+
+async function convert(file) {
+  const st = { windowSec: +$('winSec').value || 60, chunkSec: Math.round((+$('chunkMin').value || 20) * 60), searchSec: +$('searchSec').value || 0, kbps: KBPS, sampleRate: SR, leadTailSec: 6, minLastSec: MIN_LAST_SEC };
+  run = { file, t0: performance.now(), cancelled: false, emitted: 0, frac: 0, winIdx: 0, bytesOut: 0, framesOut: 0, heapPeak: 0, estSec: 0, strategy: '', chunks: [], rms: [], parts: [], blocks: { sum: 0, n: 0 }, worker: null, wake: null, report: newReport(file, st) };
+  actx = null; lastReport = run.report;
+  const R = run.report, T = R.timings = { readDecodeMs: 0, resampleMs: 0, encodeMs: 0, totalMs: 0 };
+  $('report').value = ''; ['copy', 'play', 'download', 'blobTest'].forEach((i) => { $(i).disabled = true; }); $('chunkSel').disabled = true; $('chunks').tBodies[0].innerHTML = '';
+  $('start').disabled = true; $('cancel').disabled = false; setState('running');
+  const hb = (state, extra) => hbWrite({ state, t: Date.now(), file: file.name, format: R.probe ? R.probe.detectedFormat : '?', posSec: Math.round(run.emitted / SR), window: run.winIdx, heapMB: Math.round((run.heapPeak || 0) / 1048576), ...extra });
+  hb('running');
+  const timer = setInterval(() => { updateLive(); hb('running'); }, 1000);
+  try {
+    if (navigator.wakeLock) { try { run.wake = await navigator.wakeLock.request('screen'); R.wakeLock = 'granted'; } catch (e) { R.wakeLock = 'refused: ' + (e.name || e.message); } } else R.wakeLock = 'not supported';
+    if (!caps.worker) throw Object.assign(new Error('unsupported here: no Web Worker'), { unsupported: true });
+    if (!caps.audioContext) throw Object.assign(new Error('unsupported here: no AudioContext'), { unsupported: true });
+    run.worker = await makeWorker(); await run.worker.call({ t: 'init', sr: SR, kbps: KBPS });
+    const src = await openSource(file);
+    R.strategy = run.strategy = src.strategy; R.probe = { ...R.probe, ...src.info }; run.estSec = src.estSec; updateLive();
+    const wpar = Math.max(10, st.windowSec);
+    for await (const w of src.windows(wpar)) {
+      if (run.cancelled) break;
+      run.winIdx++; const tw = performance.now(), tDecode = tw - (run.lastEnd || run.t0);
+      let t1 = performance.now();
+      const mono = downmix(w.chans), m16 = await toRate16k(mono, w.sr), t2 = performance.now();
+      const target = Math.round((w.startSec + w.durSec) * SR) - run.emitted, delta = m16.length - target;
+      const pcm = fit(m16, Math.max(0, target));
+      // RMS per 100 ms block, kept for cut-point search and the speech ratio
+      const acc = run.blocks;
+      for (let i = 0; i < pcm.length; i++) { acc.sum += pcm[i] * pcm[i]; if (++acc.n === BLOCK) { run.rms.push(Math.sqrt(acc.sum / BLOCK)); acc.sum = 0; acc.n = 0; } }
+      const i16 = new Int16Array(pcm.length); for (let i = 0; i < pcm.length; i++) { const v = pcm[i] < -1 ? -1 : pcm[i] > 1 ? 1 : pcm[i]; i16[i] = v < 0 ? v * 32768 : v * 32767; }
+      const t3 = performance.now(), rep = await run.worker.call({ t: 'feed', pcm: i16 }, [i16.buffer]), t4 = performance.now();
+      if (rep.bytes.length) run.parts.push(new Blob([rep.bytes]));
+      run.bytesOut += rep.bytes.length; run.framesOut = rep.frames; R.frames = { total: rep.frames, bad: rep.bad, padded: rep.padded };
+      run.emitted += pcm.length; run.frac = Math.min(1, w.bytePos / file.size);
+      T.readDecodeMs += tDecode - (t2 - t1) * 0; T.resampleMs += t2 - t1; T.encodeMs = rep.encMs;
+      R.windows.push([run.winIdx, +w.startSec.toFixed(2), +w.durSec.toFixed(3), Math.round(tDecode), Math.round(t2 - t1), Math.round(t4 - t3), delta, w.note]);
+      const h = heapNow(); if (h && h > run.heapPeak) run.heapPeak = h;
+      run.lastEnd = performance.now(); hb('running'); updateLive();
+      if (rep.bad) throw new Error(`encoder produced ${rep.bad} frame(s) with an unexpected header`);
+    }
+    if (run.cancelled) { R.result = 'cancelled'; return await finish(R, 'cancelled', hb); }
+    const fl = await run.worker.call({ t: 'flush' }); if (fl.bytes.length) { run.parts.push(new Blob([fl.bytes])); run.bytesOut += fl.bytes.length; }
+    R.frames = { total: fl.frames, bad: fl.bad, padded: fl.padded, leftoverBytes: fl.leftover || 0 }; run.framesOut = fl.frames; T.encodeMs = fl.encMs;
+    await buildChunks(R, run, st);
+    R.result = (R.frames.bad || R.frames.padded || R.frames.leftoverBytes) ? 'done-with-frame-problems' : 'ok';
+    return await finish(R, 'done', hb);
+  } catch (e) {
+    const msg = String(e && e.message || e); R.errors.push(msg + (e && e.stack ? ' @ ' + String(e.stack).split('\n')[1] : ''));
+    R.result = e && e.unsupported ? 'unsupported' : 'error'; return await finish(R, R.result, hb, msg);
+  } finally { clearInterval(timer); }
+}
+
+async function finish(R, state, hb, msg) {
+  const T = R.timings; T.totalMs = Math.round(performance.now() - run.t0); T.audioSec = +(run.emitted / SR).toFixed(2);
+  T.realtimeX = T.totalMs ? +((run.emitted / SR) / (T.totalMs / 1000)).toFixed(2) : null; T.encodeRealtimeX = T.encodeMs ? +((run.emitted / SR) / (T.encodeMs / 1000)).toFixed(1) : null;
+  T.readDecodeMs = Math.round(T.readDecodeMs); T.resampleMs = Math.round(T.resampleMs); T.encodeMs = Math.round(T.encodeMs);
+  R.heap.peakMB = caps.heapApi ? +(run.heapPeak / 1048576).toFixed(1) : null; R.finishedAt = new Date().toISOString();
+  R.outputFrames = { total: run.framesOut, seconds: +(run.framesOut * FSEC).toFixed(3), sourceSecondsEmitted: +(run.emitted / SR).toFixed(3), diffFrames: +(run.framesOut - run.emitted / SPF).toFixed(2) };
+  try { if (run.wake) await run.wake.release(); } catch (e) { /* already released */ }
+  if (run.worker) run.worker.kill();
+  try { if (actx) { await actx.close(); } } catch (e) { /* closed */ }
+  hb(state === 'done' ? 'done' : state);
+  R.heartbeat = { previousRun, thisRun: state };
+  $('report').value = JSON.stringify(R, null, 1); $('copy').disabled = false; $('cancel').disabled = true; $('start').disabled = !$('file').files.length;
+  setState(state === 'done' ? 'done' : state === 'cancelled' ? 'cancelled' : state);
+  if (msg) { const b = $('prev'); b.className = 'banner bad show'; b.textContent = (R.result === 'unsupported' ? 'Unsupported here: ' : 'Failed: ') + msg; }
+  else if (state === 'done') { const b = $('prev'); b.className = 'banner ' + (R.result === 'ok' ? 'ok' : 'warn') + ' show'; b.textContent = `Done: ${mmss(run.emitted / SR)} of audio in ${mmss(T.totalMs / 1000)} (${T.realtimeX}x real time), ${run.chunks.length} chunk(s), ${mb(run.bytesOut)}.`; }
+  updateLive();
+  return R;
+}
+
+// ---- cut points, lead/tail, chunk objects, verification ----
+function pickCuts(rms, totalFrames, st) {
+  const cuts = [], totalSec = totalFrames * FSEC; let prev = 0;
+  for (let k = 1; ; k++) {
+    const nom = k * st.chunkSec; if (nom - st.searchSec >= totalSec) break;
+    const lo = Math.max(Math.ceil((prev + 1) * 10), Math.floor((nom - st.searchSec) * 10)), hi = Math.min(Math.floor((nom + st.searchSec) * 10), Math.floor(totalSec * 10) - 2);
+    if (hi < lo) break;
+    let best = lo; for (let b = lo; b <= hi; b++) { const d = rms[b] - rms[best]; if (d < 0 || (d === 0 && Math.abs(b / 10 - nom) < Math.abs(best / 10 - nom))) best = b; }
+    const fr = Math.round(best * BLOCK / SPF);
+    if ((totalFrames - fr) * FSEC < st.minLastSec) break; // a last piece under 5 min merges into the previous one
+    cuts.push({ frame: fr, nominalSec: nom, blockSec: best / 10, rmsDb: +(20 * Math.log10(rms[best] || 1e-9)).toFixed(1) }); prev = fr * FSEC;
+  }
+  return cuts;
+}
+async function sha256Hex(blob) { if (!caps.subtleCrypto) return null; const d = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()); return Array.from(new Uint8Array(d), (x) => x.toString(16).padStart(2, '0')).join(''); }
+async function verifyFrames(blob) {
+  const u = new Uint8Array(await blob.arrayBuffer()); let bad = 0, pad = 0, n = 0;
+  for (let i = 0; i + 144 <= u.length; i += 144) { n++; if (!(u[i] === 0xFF && (u[i + 1] & 0xFE) === 0xF2 && (u[i + 2] & 0xFE) === 0x48 && (u[i + 3] & 0xC0) === 0xC0)) bad++; if (u[i + 2] & 2) pad++; }
+  return { frames: n, bad, padded: pad, aligned: u.length % 144 === 0, firstByteSync: u[0] === 0xFF };
+}
+async function buildChunks(R, run, st) {
+  const master = new Blob(run.parts), total = Math.floor(master.size / FB), cuts = pickCuts(run.rms, total, st), B = [0, ...cuts.map((c) => c.frame), total];
+  R.cuts = cuts; R.pieceFrames = B;
+  for (let k = 0; k + 1 < B.length; k++) {
+    const own = B[k + 1] - B[k], lead = k > 0 ? Math.min(LEAD_FR, B[k] - B[k - 1]) : 0, tail = k + 2 < B.length ? Math.min(LEAD_FR, B[k + 2] - B[k + 1]) : 0;
+    const blob = master.slice((B[k] - lead) * FB, (B[k + 1] + tail) * FB, 'audio/mpeg'), tot = lead + own + tail;
+    const s0 = Math.floor(B[k] * SPF / BLOCK), s1 = Math.min(run.rms.length, Math.ceil(B[k + 1] * SPF / BLOCK)); let sp = 0; for (let b = s0; b < s1; b++) if (run.rms[b] > 0.01) sp++;
+    const v = await verifyFrames(blob);
+    const c = { k: k + 1, blob, ownFrames: own, leadFrames: lead, tailFrames: tail, ownStartSec: +(B[k] * FSEC).toFixed(3), ownEndSec: +(B[k + 1] * FSEC).toFixed(3), leadSec: +(lead * FSEC).toFixed(3), tailSec: +(tail * FSEC).toFixed(3),
+      bytes: blob.size, durationSec: +(tot * FSEC).toFixed(3), speechPct: s1 > s0 ? Math.round(100 * sp / (s1 - s0)) : 0, sha256: await sha256Hex(blob), verify: v,
+      limits: { framesOk: own <= MAX_FRAMES, bytesOk: blob.size <= MAX_BYTES, secOk: tot * FSEC <= 1860 + 12 } };
+    run.chunks.push(c);
+    R.chunks.push({ k: c.k, ownStartSec: c.ownStartSec, ownEndSec: c.ownEndSec, ownFrames: own, leadFrames: lead, tailFrames: tail, leadSec: c.leadSec, tailSec: c.tailSec, bytes: c.bytes, durationSec: c.durationSec, speechPct: c.speechPct, sha256: c.sha256, verify: v, limits: c.limits });
+  }
+  renderChunks();
+}
+function renderChunks() {
+  $('chunks').tBodies[0].innerHTML = run.chunks.map((c) => `<tr><td>${c.k}</td><td>${mmss(c.ownStartSec)}-${mmss(c.ownEndSec)}</td><td>${c.leadSec}+${c.tailSec} s</td><td>${c.bytes.toLocaleString()}</td><td>${c.durationSec}</td><td>${c.speechPct}%</td><td class="${c.verify.bad || c.verify.padded || !c.verify.aligned ? 'no' : 'ok'}">${c.verify.frames}${c.verify.bad ? ' bad ' + c.verify.bad : ''}</td></tr>`).join('');
+  const sel = $('chunkSel'); sel.innerHTML = run.chunks.map((c) => `<option value="${c.k}">Chunk ${c.k}</option>`).join(''); sel.disabled = !run.chunks.length;
+  ['play', 'download', 'blobTest'].forEach((i) => { $(i).disabled = !run.chunks.length; }); updatePlayLabel();
+}
+const updatePlayLabel = () => { $('play').textContent = 'Play chunk ' + ($('chunkSel').value || 1); };
+const chosen = () => run && run.chunks[(+$('chunkSel').value || 1) - 1];
+
+// ---- buttons ----
+let playUrl = null;
+$('file').addEventListener('change', () => { $('start').disabled = !$('file').files.length; });
+$('start').addEventListener('click', () => { const f = $('file').files[0]; if (!f) return; $('prev').className = 'banner'; convert(f); });
+$('cancel').addEventListener('click', () => { if (run) { run.cancelled = true; $('cancel').disabled = true; setState('cancelling'); } });
+$('chunkSel').addEventListener('change', updatePlayLabel);
+$('play').addEventListener('click', () => { const c = chosen(); if (!c) return; if (playUrl) URL.revokeObjectURL(playUrl); playUrl = URL.createObjectURL(c.blob); const a = $('player'); a.src = playUrl; a.play().catch(() => { /* needs a tap on some browsers: use the controls */ }); });
+$('download').addEventListener('click', () => { const c = chosen(); if (!c) return; const u = URL.createObjectURL(c.blob), a = document.createElement('a'); a.href = u; a.download = `chunk-${c.k}.mp3`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); });
+$('copy').addEventListener('click', async () => {
+  const t = $('report').value; let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const ta = $('report'); ta.select(); try { ok = document.execCommand('copy'); } catch (e2) { /* manual copy */ } }
+  $('copy').textContent = ok ? 'Copied' : 'Select the text and copy it by hand'; setTimeout(() => { $('copy').textContent = 'Copy report'; }, 2500);
+});
+// 43 MB Blob of valid CBR frames (chunk repeated), <audio> metadata and a seek to the middle
+$('blobTest').addEventListener('click', async () => {
+  const c = chosen(); if (!c) return; const R = run.report, o = { sizeBytes: 0 };
+  try {
+    const reps = Math.ceil(43200000 / c.blob.size), big = new Blob(Array(reps).fill(c.blob), { type: 'audio/mpeg' }); o.sizeBytes = big.size;
+    const t0 = performance.now(), slice = new Uint8Array(await big.slice(Math.floor(big.size / 2), Math.floor(big.size / 2) + 1048576).arrayBuffer()); o.readMiddleMs = Math.round(performance.now() - t0); o.readBytes = slice.length;
+    const a = new Audio(), url = URL.createObjectURL(big); a.preload = 'metadata'; a.src = url;
+    await new Promise((res, rej) => { a.onloadedmetadata = res; a.onerror = () => rej(new Error('audio element error ' + (a.error && a.error.code))); setTimeout(() => rej(new Error('metadata timeout')), 15000); });
+    o.durationSec = +a.duration.toFixed(1); const target = a.duration / 2;
+    await new Promise((res, rej) => { a.onseeked = res; setTimeout(() => rej(new Error('seek timeout')), 15000); a.currentTime = target; });
+    o.seekTargetSec = +target.toFixed(1); o.seekLandedSec = +a.currentTime.toFixed(1); o.seekOk = Math.abs(a.currentTime - target) < 2; URL.revokeObjectURL(url);
+  } catch (e) { o.error = String(e.message || e); }
+  R.blobTest = o; $('report').value = JSON.stringify(R, null, 1);
+  const b = $('prev'); b.className = 'banner ' + (o.seekOk ? 'ok' : 'warn') + ' show'; b.textContent = 'Blob and seek test: ' + JSON.stringify(o);
+});
+
+renderCaps(); liveRows([['Status', 'Choose a file, then Start.']]);
+})();
+</script>
+</body>
+</html>
