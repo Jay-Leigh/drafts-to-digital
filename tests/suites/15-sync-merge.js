@@ -446,6 +446,60 @@ t.test('study aids keep syncing, and an aid deleted on one device is gone on the
   assert.ok(!fileData(drive).studio.items.some(i => i.id === 'mm_x'));
 });
 
+// ── fields this version does not know (a newer client, e.g. `audio`) survive a write ──
+t.test('unknown fields in the sync file (top level, in items, in studio) are kept by a push, and never trusted', async (h) => {
+  const drive = new FakeDrive();
+  const A = await device(h, drive);
+  await A.seedItems([studioItem('mindmap', { id: 'mm_x' })]);
+  await addKb(A, 'k_a'); await addChat(A, 'c_a', 'Chat A');
+  await connectDrive(A);
+  const id = drive.byName(FILE)[0].id;
+  const d = fileData(drive);
+  d.futureField = { audio: { tracks: [1, 2, 3] }, note: '<img src=x onerror=window.__pwn=1>' };
+  d.kbItems.find(i => i.id === 'k_a').audio = { clip: 'a1' };
+  d.tutorChats.find(c => c.id === 'c_a').futureChat = [1];
+  d.studio.futureStudio = { x: 1 };
+  d.studio.items.find(i => i.id === 'mm_x').extraSummary = 'keep';
+  d.legacyNull = null;
+  const raw = JSON.stringify(d).replace(/^\{/, '{"__proto__":{"polluted":1},');
+  drive.put(id, raw);
+  // an older client edits the item without knowing `audio`, then pushes
+  await A.ev(`(async () => { kb.cache = kb.cache.map(i => { if (i.id !== 'k_a') return i; const { audio, ...rest } = i; return { ...rest, name: 'renamed.txt', updatedAt: Date.now() + 5000 }; }); await kb.persist([]); })()`);
+  await addKb(A, 'k_new');
+  await push(A);
+  const out = fileData(drive);
+  assert.deepEqual(out.futureField, d.futureField, 'unknown top-level field unchanged');
+  assert.equal(out.legacyNull, null);
+  assert.deepEqual(out.kbItems.find(i => i.id === 'k_a').audio, { clip: 'a1' }, 'unknown field of an item kept');
+  assert.equal(out.kbItems.find(i => i.id === 'k_a').name, 'renamed.txt', 'the local edit is written');
+  assert.deepEqual(out.kbItems.map(i => i.id).sort(), ['k_a', 'k_new']);
+  assert.deepEqual(out.tutorChats.find(c => c.id === 'c_a').futureChat, [1]);
+  assert.deepEqual(out.studio.futureStudio, { x: 1 });
+  assert.equal(out.studio.items.find(i => i.id === 'mm_x').extraSummary, 'keep');
+  assert.equal(Object.prototype.hasOwnProperty.call(out, '__proto__'), false, '__proto__ is never copied');
+  assert.equal(await A.page.evaluate(() => ({}).polluted === undefined && !window.__pwn), true, 'nothing polluted, nothing run');
+  // pull on a second device still works and shows only known data
+  const B = await connected(h, drive);
+  assert.deepEqual(await kbIds(B), ['k_a', 'k_new']);
+  assert.equal(await B.ev(`studio.items.some(i => i.id === 'mm_x')`), true);
+  assert.deepEqual(A.pageErrors, []);
+});
+
+t.test('the unknown fields that are carried are capped (a huge one is dropped, the rest of the write is unaffected)', async (h) => {
+  const app = await h.newApp({ now: AFTER });
+  const r = await app.page.evaluate(() => {
+    const T = window.__t;
+    const big = 'x'.repeat(70 * 1024);
+    const o = T.syncCarryUnknown({ kbItems: [], tutorChats: [], syncedAt: 1 }, { kbItems: [], big, small: { a: 1 }, syncedAt: 0 });
+    const parsed = T.pickupParse({ v: 1, jobs: [], at: 1, future: { k: 1 } }, 1);
+    const ser = T.pickupSerialize(new Map(), [], 5, parsed.extra);
+    return { hasBig: 'big' in o, small: o.small, syncedAt: o.syncedAt, extra: parsed.extra, ser };
+  });
+  assert.equal(r.hasBig, false); assert.deepEqual(r.small, { a: 1 }); assert.equal(r.syncedAt, 1);
+  assert.deepEqual(r.extra, { future: { k: 1 } });
+  assert.deepEqual(r.ser, { future: { k: 1 }, v: 1, jobs: [], at: 5 }, 'the jobs file keeps unknown top-level keys, whitelist for entries unchanged');
+});
+
 // ── storage and network trouble ──
 t.test('the base is kept in the two existing IndexedDB stores (key sync_base), and sign-out removes it', async (h) => {
   const drive = new FakeDrive();
