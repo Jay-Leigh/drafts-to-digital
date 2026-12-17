@@ -102,6 +102,12 @@ t.test('audio transcription text: anchors, links, markers, and no "not kept" cla
   }
   assert.ok(/deletes (?:it|that copy) automatically, normally within about 15 minutes/i.test(text(priv)));
   assert.ok(/24 hours/.test(text(priv)), 'privacy states the 24 hour result retention');
+  const pt = text(priv);
+  assert.ok(/sth-audio-\S*\.json/.test(pt) && /at most 40 characters each/.test(pt) && /about 900 KB/.test(pt) && /kept 90 days|for 90 days/.test(pt), 'privacy describes the audio Drive file, speaker names, size limit and 90-day deleted ids');
+  assert.ok(/original file name[^.]*not synced|never synced/.test(pt), 'privacy lists what audio sync leaves out');
+  assert.ok(/text, Markdown or Word/.test(pt) && /made on your device/.test(pt), 'privacy describes the transcript downloads');
+  assert.ok(/<code>sync<\/code> \(the ids of recordings deleted/.test(priv) && /No new local-storage key/.test(pt), 'privacy names the sth_audio sync key and no new localStorage key');
+  assert.ok(/stays in Knowledge Bay if you later delete the recording/.test(pt), 'privacy says Knowledge Bay items stay when the transcript is deleted');
 });
 
 t.run();
