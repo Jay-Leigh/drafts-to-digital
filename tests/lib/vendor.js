@@ -24,6 +24,7 @@ const LIBS = [
   { re: /pptxgen/, file: 'pptxgen.min.js', url: 'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.min.js', stub: '/* stubbed in tests */' },
   { re: /lamejs@1\.2\.1\/lame\.min\.js$/, file: 'lame.min.js', url: 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', stub: '/* stubbed in tests */' },
   { re: /mp4box@0\.5\.4\/dist\/mp4box\.all\.min\.js$/, file: 'mp4box.all.min.js', url: 'https://cdn.jsdelivr.net/npm/mp4box@0.5.4/dist/mp4box.all.min.js', stub: '/* stubbed in tests */' },
+  { re: /cdn\.sheetjs\.com\/xlsx-0\.20\.3\/package\/dist\/xlsx\.full\.min\.js$/, file: 'xlsx-0.20.3.full.min.js', url: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', stub: '/* stubbed in tests */' },
   { re: /mammoth|xlsx|pdf\.min\.js|pdf\.worker/, stub: '/* stubbed in tests */' },
 ];
 
