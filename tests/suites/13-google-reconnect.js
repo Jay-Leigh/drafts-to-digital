@@ -434,11 +434,12 @@ t.test('the Re-connect button and a second press share one request', async (h) =
   await app.until(SYNCED, { timeout: 20000 });
 });
 
-t.test('default: tabs never post a token on the channel and nobody answers an ask; each tab renews on its own tap', async (h) => {
+t.test('switched off (SHARE_SYNC_TOKEN=false): tabs never post a token on the channel and nobody answers an ask; each tab renews on its own tap', async (h) => {
   const app = await newApp(h, { now: AFTER, seed: SEED });
   const p2 = await openTab(app);
   await until(p2, `!!state.driveSyncClient`);
-  assert.equal(await app.ev('SHARE_SYNC_TOKEN'), false);
+  await app.ev('SHARE_SYNC_TOKEN = false; true');
+  await ev(p2, 'SHARE_SYNC_TOKEN = false; true');
   const listen = (page) => page.evaluate(() => { window.__seen = []; const ch = new BroadcastChannel('sth-gtoken'); ch.onmessage = (e) => window.__seen.push(e.data); window.__probe = ch; });
   await listen(app.page); await listen(p2);
   await tap(app.page);

@@ -19,7 +19,7 @@ Placeholders used below. In Windows `cmd.exe`:
 
 ```
 set N8N=https://YOUR-N8N-HOST
-set ORIGIN=https://jay-leigh.github.io
+set ORIGIN=https://studenttools.jelliapps.com
 ```
 
 Use `curl.exe` (not `curl`) so PowerShell does not substitute its own alias. Every test that sends `error_report` sends one real e-mail to jayleigh.dev@gmail.com (counts toward the 50/day cap).
@@ -116,7 +116,7 @@ All expected results below were reproduced on a local n8n 2.29.7 with the same w
 ```
 curl.exe -i -X POST "%N8N%/webhook/student-tools-auth" -H "Content-Type: application/json" -H "Origin: %ORIGIN%" -d "{\"code\":\"definitely-wrong\"}"
 ```
-Expect: `HTTP/1.1 401`, header `Access-Control-Allow-Origin: https://jay-leigh.github.io`, body `{"error":"invalid_code"}`.
+Expect: `HTTP/1.1 401`, header `Access-Control-Allow-Origin: https://studenttools.jelliapps.com`, body `{"error":"invalid_code"}`.
 
 **8.2 Right code gives a token**
 
@@ -185,7 +185,7 @@ Expect `HTTP/1.1 200`, `{"status":"error_reported"}`. In Upstash CLI: `GET stats
 ```
 curl.exe -i -X OPTIONS "%N8N%/webhook/student-tools-v2" -H "Origin: %ORIGIN%" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type"
 ```
-Expect `HTTP/1.1 204`, `Access-Control-Allow-Origin: https://jay-leigh.github.io`, `Access-Control-Allow-Headers` containing `authorization`. Repeat for `/webhook/student-tools-auth`. (The origin setting only controls which browser origin may read answers; it does not block curl. The token is the lock.)
+Expect `HTTP/1.1 204`, `Access-Control-Allow-Origin: https://studenttools.jelliapps.com`, `Access-Control-Allow-Headers` containing `authorization`. Repeat for `/webhook/student-tools-auth`. (The origin setting only controls which browser origin may read answers; it does not block curl. The token is the lock.)
 
 **8.9 Wrong-code block: it blocks your own IP for up to 10 minutes, so run it after the other tests**
 
@@ -793,7 +793,7 @@ Expect `{"ok":false,"error":{"code":"STH-AUTH-425","retryable":false,"reason":"t
 ```
 curl.exe -i -X OPTIONS "%N8N%/webhook/student-tools-renew" -H "Origin: %ORIGIN%" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type"
 ```
-Expect `204` with `Access-Control-Allow-Origin: https://jay-leigh.github.io` and `authorization` in `Access-Control-Allow-Headers`.
+Expect `204` with `Access-Control-Allow-Origin: https://studenttools.jelliapps.com` and `authorization` in `Access-Control-Allow-Headers`.
 
 23.10 (optional, costs a few cents, run it ONCE) Claim, collect. Make a finished job as in 22.7 (create, wait ten seconds), then, with two nonces of your own (43 letters, digits, `-` or `_`; any made-up strings):
 
