@@ -11,10 +11,10 @@ const dur = Number(ctx.dur) || 0;
 const alarms = [];
 const model = typeof body.modelVersion === 'string' ? body.modelVersion.replace(/^models\//, '').slice(0, 64) : ''; // Gemini may answer `models/<id>`: the weight lookup and the pin check use the bare id
 const usageIn = body.usageMetadata && typeof body.usageMetadata === 'object' ? body.usageMetadata : null;
-const floorTok = Math.ceil(AUDIO_TOKENS_PER_SEC * dur);
+const floorTok = Math.ceil(AUDIO_TOKENS_PER_SEC_MEASURED * dur); // settle floor at the measured 25/s; the reserve R keeps 32/s
 let reportedAudio = 0;
 if (usageIn && Array.isArray(usageIn.promptTokensDetails)) for (const d of usageIn.promptTokensDetails) if (d && d.modality === 'AUDIO') reportedAudio += audioInt(d.tokenCount) || 0;
-if (reportedAudio > 0 && Math.abs(reportedAudio - floorTok) > 0.05 * floorTok) alarms.push('tokens_mismatch');
+if (reportedAudio > 0 && dur > 0 && (reportedAudio / dur < AUDIO_TOKENS_SEC_BAND[0] || reportedAudio / dur > AUDIO_TOKENS_SEC_BAND[1])) alarms.push('tokens_mismatch'); // measured 25/s: alarm only outside the band 18..36
 if (model && !audioWeights(model).known) alarms.push('model_unknown');
 if (model && !model.startsWith(AUDIO_PINNED_MODEL)) alarms.push('model_changed');
 const units = (outcome) => audioUnits({ outcome, sec: ctx.sec, model, usage: usageIn, cfgWeight: ctx.cfgWeight, audioFloorTok: floorTok });

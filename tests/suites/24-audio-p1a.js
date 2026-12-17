@@ -246,10 +246,80 @@ t.test('pure: stitch keeps every line once with a drifting model clock; estimate
     assert.equal(new Set(out.texts).size, 10);
     assert.equal(out.gaps.length, 0);
   }
-  assert.equal(await app.ev(`audioEstimate(1200, 'en', 1)`), Math.round(1.15 * (32 * 1200 + 8.33 * 1200 * 8)));
-  assert.equal(await app.ev(`audioEstimate(1200, 'zu', 2)`), Math.round(1.15 * (32 * 1200 * 2 + 8.33 * 1200 * 14)));
+  // measured 25 audio tokens/s and 11 output tokens/s (T-live 17 Dec 2026); 14 stays for the languages not measured; the 15% margin is kept
+  assert.equal(await app.ev(`audioEstimate(1200, 'en', 1)`), Math.round(1.15 * (25 * 1200 + 8.33 * 1200 * 11)));
+  assert.equal(await app.ev(`audioEstimate(1200, 'zu', 2)`), Math.round(1.15 * (25 * 1200 * 2 + 8.33 * 1200 * 14)));
+  assert.equal(await app.ev(`audioEstimate(10800, 'zu', 1)`) < 2000000, true, 'a 3 h isiZulu run stays under the 2,000,000 big-run cap');
   const parts = await app.ev(`audioSplitText('a\\nbb\\nccc\\ndddd', 6)`);
   assert.deepEqual(parts, ['a\nbb', 'ccc', 'dddd']);
+});
+
+t.test('viewer: times are labelled approximate (tooltip) only when a part is longer than the limit', async (h) => {
+  for (const [approxSec, want] of [[30, true], [600, false]]) {
+    const app = await appV9(h, { hook: { approxSec } });
+    await toConfirm(app);
+    await app.page.click('#audGo');
+    await runDone(app);
+    await app.goto(`#audio/${(await rec(app)).id}`);
+    await app.until(`audio.section === 'viewer' && document.querySelectorAll('#audSegs li').length === 10`, { what: 'viewer' });
+    assert.equal(await app.ev(`[...document.querySelectorAll('#audSegs .aud-time')].every(b => /^Approximate time/.test(b.title))`), want, `approxSec ${approxSec}`);
+    assert.equal(await app.ev(`[...document.querySelectorAll('#audSegs .aud-time')].every(b => b.title === '')`), !want);
+  }
+}, LONG);
+
+// The documented fallback piece length (600 s) on a 3 hour recording is 18 pieces. The converter cannot do 3 real hours in the sandbox (a real 10 800 s file did not finish converting
+// in 15 minutes), so the end-to-end run keeps the SAME shape at 1/15 of the size: a 720 s recording (18 x 40 s pieces, the chunkSec hook), then the real-size numbers are checked purely.
+function wav8(secs, pauseEvery) {
+  const sr = 8000, n = secs * sr, buf = Buffer.alloc(44 + n);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr, 28); buf.writeUInt16LE(1, 32); buf.writeUInt16LE(8, 34); buf.write('data', 36); buf.writeUInt32LE(n, 40);
+  const tab = new Uint8Array(sr); for (let i = 0; i < sr; i++) tab[i] = 128 + Math.round(40 * Math.sin(2 * Math.PI * 220 * i / sr) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 0.7 * i / sr)));
+  for (let i = 0; i < n; i++) { const m = (i / sr + 5) % pauseEvery; buf[44 + i] = m < 1 || m > pauseEvery - 1 ? 128 : tab[i % sr]; } // 2 s pause 5 s before each nominal cut (a cut that falls between two lines, as real ones do)
+  return buf;
+}
+t.test('18 chained pieces (the shape of 10 minute pieces on 3 hours): order, seams with a drifting clock, no repeats, estimate', async (h) => {
+  const app = await appV9(h, { hook: { chunkSec: 40, searchSec: 8, minLastSec: 5, winSec: 30 } });
+  app.n8n.audioOffsetSec = 1.5;
+  await app.goto('#audio');
+  await app.until(`state.currentRoute === 'audio'`, { what: 'audio view' });
+  await app.page.setInputFiles('#audFile', { name: 'long lecture.wav', mimeType: 'audio/wav', buffer: wav8(720, 40) });
+  await app.page.check('#audConsent');
+  await app.page.click('#audPrepare');
+  await app.until(`audio.section === 'confirm'`, { what: 'confirm step', timeout: 240000 });
+  const r0 = await rec(app);
+  assert.equal(r0.status, 'ready');
+  assert.equal(r0.nChunks, 18, `chunks: ${r0.nChunks}`);
+  const cost = await app.ev(`audio.costOf(audio.recs.get(audio.openId), 1)`);
+  assert.ok(Math.abs(cost.sec - 720) < 6, `sendable seconds ${cost.sec}`);
+  assert.equal(cost.units, Math.round(1.15 * (25 * cost.sec + 8.33 * cost.sec * 14)), 'language auto-detect counts 14 output tokens a second');
+  assert.match(await app.ev(`document.getElementById('audConfirmList').textContent`), /Parts.*18 of about/);
+  await app.page.click('#audGo');
+  await app.advanceUntil(`(() => { const r = audio.recs.get(audio.openId); return r && r.status === 'done'; })()`, { step: 5000, max: 600, what: 'transcript done' });
+  const c = audioCreates(app);
+  assert.deepEqual(c.map(k), Array.from({ length: 18 }, (_, i) => i + 1), 'sent in order, one at a time');
+  assert.ok(c.every(x => x.payload.audio.n === 18 && x.jobHead.audio.sec >= 1 && x.jobHead.audio.sec <= 1872));
+  const tx = await txOf(app);
+  assert.equal(tx.segs.length, 72, `lines ${tx.segs.length}; missing ${Array.from({ length: 72 }, (_, i) => i * 10).filter(t => !tx.segs.some(s => s[3].startsWith(`line ${t} `))).join(',')}; cuts ${c.map(x => x.payload.audio.startSec.toFixed(1)).join(',')}`);
+  assert.equal(new Set(tx.segs.map(s => s[3])).size, 72, 'no line twice');
+  assert.equal(tx.gaps.length, 0);
+  assert.ok(tx.segs.every((s, i, a) => !i || a[i - 1][0] <= s[0]), 'in time order');
+  assert.deepEqual(app.pageErrors, []);
+}, { timeout: 600000 });
+
+t.test('real size, pure: 3 hours at 600 s pieces is 18 pieces, each far under the server caps, and the estimate stays under the big-run cap', async (h) => {
+  const app = await h.newApp({ now: AFTER, v: 9 });
+  const r = await app.ev(`(() => {
+    const rms = new Float32Array(10800 * 10).fill(0.3); // 100 ms blocks, a quiet spot at every 600 s
+    for (let m = 600; m < 10800; m += 600) for (let b = m * 10 - 10; b < m * 10 + 10; b++) rms[b] = 0;
+    const cuts = []; let prev = 0;
+    for (let n = 1; ; n++) { const nominal = n * 600; if (nominal + 20 > 10800 - 300) break; const c = audioPickCut(rms, nominal, 20, prev); cuts.push(c.frame); prev = c.frame * AUDIO_FRAME_SEC; }
+    const edges = [0, ...cuts, Math.round(10800 / AUDIO_FRAME_SEC)], lens = edges.slice(1).map((e, i) => (e - edges[i]) * AUDIO_FRAME_SEC);
+    return { n: lens.length, max: Math.max(...lens), min: Math.min(...lens), est: audioEstimate(10800, 'en', 1), estZu: audioEstimate(10800, 'zu', 1), chunkFrames: Math.round((600 + 2 * 6) / AUDIO_FRAME_SEC) };
+  })()`);
+  assert.equal(r.n, 18, JSON.stringify(r));
+  assert.ok(r.max < 610 && r.min > 590, JSON.stringify(r));
+  assert.ok(r.chunkFrames < 52000 && r.chunkFrames * 144 < 7488000, `a 612 s piece is ${r.chunkFrames} frames`);
+  assert.ok(r.est < 2000000 && r.estZu < 2000000, `3 h estimate ${r.est} (isiZulu ${r.estZu}) under cfg:mr_max_units 2,000,000`);
 });
 
 t.run();
