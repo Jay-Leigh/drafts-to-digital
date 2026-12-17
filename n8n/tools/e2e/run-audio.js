@@ -66,10 +66,11 @@ const tmpFiles = () => { try { return fs.readdirSync(os.tmpdir()); } catch (e) {
   s = await waitState(b, H, ['rejected', 'running', 'succeeded', 'failed'], 10000); t(s.state === 'rejected' && errOf(s) === 'STH-AUD-409' && s.error.reason === 'running' && s.error.retryable === true, 'the second chunk while one runs: STH-AUD-409 (running), retryable', s);
   t((await op('audiobudget', [], H)).json.audioFree === false, 'audiobudget: busy while a chunk runs');
   r = await op('cancel', [a], H); s = await stOne(a, H); t(r.json.ok === true && s.state === 'cancelled', 'cancel the running chunk', [r.json, s]);
-  t(redis('ZCARD', 'sth:jobs:run:audio') === '0' && redis('ZCARD', 'aud:rvz') === '1', 'cancel frees the slot, the reservation stays until the late answer');
-  const c = mkJob('audio_transcribe'); await audioQ('valid'); await createAudio(c, mp3, H); s = await waitState(c, H, L.DONE, 30000); t(s.state === 'succeeded', 'the next chunk is admitted at once after the cancel', s);
+  t(redis('ZCARD', 'sth:jobs:run:audio') === '1' && redis('ZCARD', 'aud:rvz') === '1', 'cancel keeps the audio slot and the reservation until the late answer (review H1: the call still runs)');
+  { const c0 = mkJob('audio_transcribe'); await createAudio(c0, mp3, H); s = await waitState(c0, H, ['rejected', 'running', 'succeeded', 'failed'], 10000); t(s.state === 'rejected' && errOf(s) === 'STH-AUD-409' && s.error.reason === 'running', 'a new chunk right after the cancel: STH-AUD-409 running (no cancel-and-recreate)', s); }
   await sleep(6000);
-  t((await stOne(a, H)).state === 'cancelled' && redis('EXISTS', 'sth:jobr:' + a.id) === '0' && redis('ZCARD', 'aud:rvz') === '0', 'the late answer of the cancelled chunk is discarded and the reservation released');
+  t((await stOne(a, H)).state === 'cancelled' && redis('EXISTS', 'sth:jobr:' + a.id) === '0' && redis('ZCARD', 'aud:rvz') === '0' && redis('ZCARD', 'sth:jobs:run:audio') === '0', 'the late answer of the cancelled chunk is discarded; the reservation and the slot are released at the settle');
+  const c = mkJob('audio_transcribe'); await audioQ('valid'); await createAudio(c, mp3, H); s = await waitState(c, H, L.DONE, 30000); t(s.state === 'succeeded', 'the next chunk is admitted after the late answer', s);
   t(Number(redis('GET', DAYK)) === 2 * 63490, 'both Gemini calls metered once each (2 x 63,490)', redis('GET', DAYK));
   console.log('[switches]');
   await setKey('cfg:audio_off', '1'); { const jj = mkJob('audio_transcribe'); await createAudio(jj, mp3, H); s = await waitState(jj, H, L.DONE, 15000); t(s.state === 'rejected' && errOf(s) === 'STH-AUD-503' && s.error.reason === 'off', 'cfg:audio_off: STH-AUD-503 off', s); t((await op('audiobudget', [], H)).json.audioOn === false, 'audiobudget: audioOn false'); } redis('DEL', 'cfg:audio_off');

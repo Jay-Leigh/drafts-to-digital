@@ -9,7 +9,7 @@ const body = input.body && typeof input.body === 'object' ? input.body : {};
 const ctx = input.ctx || {};
 const dur = Number(ctx.dur) || 0;
 const alarms = [];
-const model = typeof body.modelVersion === 'string' ? body.modelVersion.slice(0, 64) : '';
+const model = typeof body.modelVersion === 'string' ? body.modelVersion.replace(/^models\//, '').slice(0, 64) : ''; // Gemini may answer `models/<id>`: the weight lookup and the pin check use the bare id
 const usageIn = body.usageMetadata && typeof body.usageMetadata === 'object' ? body.usageMetadata : null;
 const floorTok = Math.ceil(AUDIO_TOKENS_PER_SEC * dur);
 let reportedAudio = 0;
@@ -24,6 +24,16 @@ const fail = (code, reason, billed, retryable) => [{ json: { ok: false, error: {
 if (input.http === true || input.status !== undefined) {
   const st = Number(input.status);
   if (st !== 200) {
+    // no status: billed (STH-AI-504) ONLY for a time-out or a reset after the request went out; any other failure without a status (no / broken credential, DNS, refused connection, a node
+    // error) made no Gemini call and is unbilled STH-AI-500 (M2). The code is read from the node's error item (error.code or error.cause.code).
+    if (!Number.isFinite(st)) {
+      const e = raw.error && typeof raw.error === 'object' ? raw.error : {};
+      const code = String(e.code || (e.cause && e.cause.code) || '');
+      const msg = String(typeof raw.error === 'string' ? raw.error : e.message || '');
+      // the message is a fallback only for an error item that carries no code (a time-out is the one failure that is billed without an answer)
+      const timedOut = ['ECONNABORTED', 'ETIMEDOUT', 'ESOCKETTIMEDOUT', 'ECONNRESET'].includes(code) || (code === '' && /timeout of \d+ms exceeded|timed out|socket hang up|ECONNRESET|ETIMEDOUT/i.test(msg));
+      if (!timedOut) return fail('STH-AI-500', 'nocall', false, true);
+    }
     if (st === 429) return fail('STH-AI-429', 'rate', false, true);
     if (st === 400) return fail('STH-AI-400', 'request', false, false);
     if (st === 401 || st === 403 || st === 404) return fail('STH-AI-403', 'refused', false, false);
@@ -33,11 +43,13 @@ if (input.http === true || input.status !== undefined) {
   }
 }
 const cand = Array.isArray(body.candidates) ? body.candidates[0] : null;
-if ((body.promptFeedback && body.promptFeedback.blockReason) || !cand) return fail('STH-AI-451', 'blocked', false, false);
+if (body.promptFeedback && body.promptFeedback.blockReason) return fail('STH-AI-451', 'blocked', false, false);
+// a 200 without any candidate: unbilled unless the answer carries usageMetadata (tokens were billed, L2): then metered from it
+if (!cand) return usageIn ? [{ json: { ok: false, error: { code: 'STH-AI-451', retryable: false, reason: 'blocked' }, billed: true, units: units('ok'), alarms } }] : fail('STH-AI-451', 'blocked', false, false);
 const finish = cand.finishReason;
 // the model may have generated (and been billed for) tokens before it stopped: metered from usageMetadata, or at R when there is none (design 3.4, owner decision 17 Dec); the person still gets STH-AI-451
 if (['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'].includes(finish)) return [{ json: { ok: false, error: { code: 'STH-AI-451', retryable: false, reason: 'blocked' }, billed: true, units: units('ok'), alarms } }];
-if (finish !== 'STOP' && finish !== 'MAX_TOKENS') return fail('STH-AI-452', 'finish', true, true);
+if (finish !== 'STOP' && finish !== 'MAX_TOKENS') return fail('STH-AI-452', 'finish', true, false); // not retryable: job9-status-reply.js has no retry row for it, so the stored answer says the same (L4)
 const parts = cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
 const text = parts.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join('').trim();
 

@@ -84,8 +84,8 @@ async function inv(name, { usage = {}, members = [] }) {
   eq('2 cancel', await R('EVAL', CANCEL, 4, K('job:r2'), K('jr:r2'), K('run:a'), K('run:b'), await R('HGET', K('job:r2'), 'kh') || '', 1500, 3600, 'r2'), 'unknown');
   await R('HSET', K('job:r2'), 'kh', 'h2');
   eq('2 cancel (audio, 4 keys)', await R('EVAL', CANCEL, 4, K('job:r2'), K('jr:r2'), K('run:a'), K('run:b'), 'h2', 1500, 3600, 'r2'), 'cancelled');
-  eq('2 slots freed at cancel', await slotCount('r2', 1), 0); eq('2 ledger kept at cancel', (await ledger()).length, 1);
-  eq('2 settle', await settle('r2', 1, 'succeeded', '60000', m), 'settled:cancelled'); eq('2 usage', await g('usage:D1'), 60000);
+  eq('2 slots kept at cancel (H1: the call still runs; settle frees them)', await slotCount('r2', 1), 2); eq('2 ledger kept at cancel', (await ledger()).length, 1);
+  eq('2 settle', await settle('r2', 1, 'succeeded', '60000', m), 'settled:cancelled'); eq('2 usage', await g('usage:D1'), 60000); eq('2 slots freed at settle', await slotCount('r2', 1), 0);
   eq('2 state stays cancelled', (await hall('job:r2')).st, 'cancelled'); eq('2 no result stored', await R('EXISTS', K('jr:r2')), 0);
   await inv('2', { usage: { D1: 60000 } });
   // 3a: attempt 2 already holds the job (state written directly, as the prototype did)
@@ -155,10 +155,14 @@ async function inv(name, { usage = {}, members = [] }) {
   eq('14 per-sid seconds: one of four fits 2,000', res14b.filter((x) => x[0] === 'admitted').length, 1); eq('14 sid counter back to 1872', await g('sid:same:D1'), 1872);
   // 15
   for (const [name, du] of [['unset', null], ['0', '0'], ['junk', 'abc'], ['negative', '-5']]) { await fresh(du); eq('15 cfg:daily_units ' + name, (await admit('r15', 1, 1000, 10))[0], 'budget'); eq('15 ' + name + ': no reservation', await R('ZCARD', K('rvz')), 0); eq('15 ' + name + ': no sid seconds', (await R('KEYS', K('sid:*'))).length, 0); }
-  for (const br of ['junk', '0', '2', '-1']) {
+  for (const br of ['junk', '2', '-1']) {
     await fresh(2000000, br); await R('SET', K('usage:D1'), 800000); eq('15 ratio ' + br + ' falls back to the default 0.5 (quota at 800k of a 1M ceiling)', (await admit('r15b', 1, 270000, 10))[0], 'quota');
     await R('SET', K('usage:D1'), 700000); eq('15 ratio ' + br + ': admitted at 700k', (await admit('r15b', 1, 270000, 10))[0], 'admitted');
   }
+  await fresh(2000000, 0); eq('15 ratio 0 (M3): bulk blocked, like J4 (quota), no fallback to the default', (await admit('r15z', 1, 270000, 10))[0], 'quota'); eq('15 ratio 0: nothing reserved', await R('ZCARD', K('rvz')), 0);
+  await fresh(2000000, '0.0'); eq('15 ratio "0.0": quota too', (await admit('r15y', 1, 270000, 10))[0], 'quota');
+  await fresh(); [r, m] = await admit('r15t', 1, 270000, 1872, { day: 'D1' }); await running('r15t', 1); await R('DEL', K('usage:D1')); eq('15 L1 setup: lost attempt 1 charged by the retry', (await admit('r15t', 2, 270000, 1872, { now: 5000 }))[0], 'admitted');
+  { const ttl = await R('TTL', K('usage:D1')); t(ttl > 250000 && ttl <= 259200, '15 L1: the usage key created by the lost-attempt charge has a TTL', ttl); }
   await fresh(2000000, 0.9); await R('SET', K('usage:D1'), 1700000); eq('15 ratio 0.9: quota', (await admit('r15c', 1, 270000, 10))[0], 'quota');
   await fresh(2000000, null); eq('15 ratio unset: default', (await admit('r15d', 1, 270000, 10))[0], 'admitted');
   await fresh(); eq('15 bad numbers', (await R('EVAL', ADMIT, 7, K('job:x'), K('rvz'), K('usage:D1'), K('cfg:du'), K('cfg:br'), K('sid:s1:D1'), K('cfg:ss'), 'x', 1, 1, 'm', 900, 0.5, 1)), 'bad');
@@ -210,7 +214,7 @@ async function inv(name, { usage = {}, members = [] }) {
   for (const id of ['d1', 'd2']) { await R('HSET', K('job:' + id), 'kh', 'h', 'st', 'running', 'a', 2, 'm', id === 'd1' ? 'audio_transcribe' : 'transcribe'); await R('SET', K('jr:' + id), 'x'); await R('ZADD', K('run:a'), 9999, id + ':2', 9999, id + ':1'); await R('ZADD', K('run:b'), 9999, id + ':2'); }
   await R('ZADD', K('rvz'), 9999, 'd1:2:s1:D1:100:1000');
   eq('audio cancel', await R('EVAL', CANCEL, 4, K('job:d1'), K('jr:d1'), K('run:a'), K('run:b'), 'h', 3000, 3600, 'd1'), 'cancelled');
-  eq('audio cancel frees its attempt slot in both sets', JSON.stringify([await R('ZSCORE', K('run:a'), 'd1:2'), await R('ZSCORE', K('run:b'), 'd1:2')]), JSON.stringify([null, null]));
+  eq('audio cancel keeps its attempt slot in both sets (H1: freed at settle)', JSON.stringify([await R('ZSCORE', K('run:a'), 'd1:2'), await R('ZSCORE', K('run:b'), 'd1:2')]), JSON.stringify(['9999', '9999']));
   eq('audio cancel leaves another attempt\'s slot', await R('ZSCORE', K('run:a'), 'd1:1'), '9999');
   eq('audio cancel keeps the ledger member', await R('ZCARD', K('rvz')), 1); eq('audio cancel: state', (await hall('job:d1')).st, 'cancelled'); eq('audio cancel: result deleted', await R('EXISTS', K('jr:d1')), 0);
   eq('non-audio cancel with 4 keys does not free slots', await R('EVAL', CANCEL, 4, K('job:d2'), K('jr:d2'), K('run:a'), K('run:b'), 'h', 3000, 3600, 'd2'), 'cancelled');

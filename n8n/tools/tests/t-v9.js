@@ -24,7 +24,7 @@ const SID2 = 'ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee';
 const NOW = 1800000000000;
 const DAY = new Date(NOW).toISOString().slice(0, 10).replace(/-/g, '');
 const J = (json) => ({ json });
-const evalExpr = (expr, $json = {}) => new Function('$json', '$', '"use strict"; return (' + expr.slice(3, -2) + ');')($json, () => ({ first: () => ({ json: { execution: { id: String($json.__exec || '4242') } } }) }));
+const evalExpr = (expr, $json = {}) => new Function('$json', '$', '$execution', '"use strict"; return (' + expr.slice(3, -2) + ');')($json, () => ({ first: () => ({ json: { execution: { id: String($json.__exec || '4242') } } }) }), { id: String($json.__exec || '4242') });
 const clock = (now) => `Date.now = () => ${now};\n`;
 const rr = (wf, env, now = NOW, fromStart = true) => runCode(clock(now) + codeOf(wf, 'Job - Read Request'), { input: [J({ env })], nodes: fromStart ? { 'Job Start Endpoint': [J({})] } : {} });
 const plan = async (items, now = NOW, wf = v9, id = '4242') => (await runCode(clock(now) + codeOf(wf, 'Job - Plan'), { input: items.map((o) => J({ ...o.json, kh: sha(o.json.key || '') })), execution: { id } }))[0].json;
@@ -119,12 +119,15 @@ const ledger = async () => (await R('ZRANGE', 'aud:rvz', 0, -1)).sort();
   r = await createAudio(1); t(r.outcome === 'audio_off' && (await hall('sth:job:' + ID(1))).e === '{"code":"STH-AUD-503","reason":"off"}', 'cfg:audio_off: STH-AUD-503 reason off, nothing reserved');
   t((await R('ZCARD', 'aud:rvz')) === 0 && await g('aud:sid:' + SID + ':' + DAY) === 'nil', 'off: no ledger, no counter');
   await R('DEL', 'cfg:audio_off'); r = await createAudio(1); t(r.outcome === 'admitted', 'switched on again: the same chunk is admitted');
+  for (const [v, want] of [['0 ', 'admitted'], [' 0', 'admitted'], ['  ', 'admitted'], [' 1 ', 'audio_off'], ['yes', 'audio_off']]) { await SETUP(); await R('SET', 'cfg:audio_off', v); r = await createAudio(1); t(r.outcome === want, 'L5: cfg:audio_off ' + JSON.stringify(v) + ' (ADMIT trims, like the budget reply): ' + want, r.raw); }
   await SETUP(); await R('SET', 'cfg:jobs_max_running', 0); r = await createAudio(1); t(r.outcome === 'off' && (await hall('sth:job:' + ID(1))).e === '{"code":"STH-JOB-503"}', 'cfg:jobs_max_running 0: STH-JOB-503 (held by the client)');
 
   console.log('[the day budget (fail closed) and the sign-in seconds]');
   await SETUP({ du: null }); r = await createAudio(1); t(r.outcome === 'budget' && (await hall('sth:job:' + ID(1))).e === '{"code":"STH-AUD-503","reason":"budget"}', 'cfg:daily_units unset: budget, STH-AUD-503 (audio fails closed)');
   await R('SET', 'cfg:daily_units', 0); r = await createAudio(1); t(r.outcome === 'budget', 'cfg:daily_units 0: budget');
   await R('SET', 'cfg:daily_units', 'abc'); r = await createAudio(1); t(r.outcome === 'budget', 'cfg:daily_units junk: budget');
+  await SETUP(); await R('SET', 'cfg:bulk_ratio', 0); r = await createAudio(1); t(r.outcome === 'quota' && (await R('ZCARD', 'aud:rvz')) === 0, 'M3: cfg:bulk_ratio 0 blocks audio like J4 bulk (quota), it does not fall back to 0.6', r.raw);
+  for (const v of ['junk', '-1', '2']) { await SETUP(); await R('SET', 'cfg:bulk_ratio', v); r = await createAudio(1); t(r.outcome === 'admitted', 'M3: cfg:bulk_ratio ' + v + ' still falls back to the default', r.raw); }
   await SETUP({ du: 300000 }); r = await createAudio(1, { sec: 1200 }); t(r.outcome === 'quota' && (await hall('sth:job:' + ID(1))).e === '{"code":"STH-QUOTA-430","reason":"audio"}', '1,200 s (R 208,366) does not fit a bulk ceiling of 180,000: quota, STH-QUOTA-430');
   t((await R('ZCARD', 'aud:rvz')) === 0 && await g('aud:sid:' + SID + ':' + DAY) === 'nil', 'a quota refusal reserves nothing and counts no seconds');
   r = await createAudio(2, { sec: 300, sid: SID }); t(r.outcome === 'admitted' && r.job.audio.R === audioR(300), 'a 300 s chunk (R ' + audioR(300) + ') fits', r.job && r.job.audio);
@@ -151,7 +154,18 @@ const ledger = async () => (await R('ZRANGE', 'aud:rvz', 0, -1)).sort();
   await SETUP(); r = await createAudio(1, { sec: 1200, now: NOW });
   r = await createAudio(1, { att: 2, exec: '1953', now: NOW + 600000 + 60000 + 1000 }); t(r.outcome === 'admitted', 'attempt 1 is lost (no settle, past deadline + grace): attempt 2 admitted');
   t(await g('usage:' + DAY) === '208366' && (await ledger()).length === 1, 'the lost attempt is charged R once at the retry, its member is replaced');
+  { const ttl = await R('TTL', 'usage:' + DAY); t(ttl > 250000 && ttl <= 259200, 'L1: the usage key written by the lost-attempt charge gets a TTL (72 h)', ttl); }
   { const a = await createAudio(1, { att: 2, exec: '1954', now: NOW + 700000 }); t(a.outcome === 'duplicate', 'a replay of attempt 2: duplicate'); }
+  // M6 (scenario P4): attempt 1 is lost, the retry is REFUSED (audio off / audio slot taken): attempt 1 is charged anyway, once
+  for (const why of ['audio_off', 'running']) {
+    await SETUP(); await createAudio(1, { sec: 1200, now: NOW }); const later = NOW + 600000 + 60000 + 1000;
+    if (why === 'audio_off') await R('SET', 'cfg:audio_off', 1); else { const o = await createAudio(2, { sid: SID2, sec: 600, now: later - 500, exec: '1960' }); t(o.outcome === 'admitted', 'P4 setup: another chunk holds the audio slot'); }
+    const u0 = await g('usage:' + DAY);
+    r = await createAudio(1, { att: 2, exec: '1961', now: later }); t(r.outcome === why, 'P4 (' + why + '): the retry of a lost attempt is refused', r.raw);
+    t(u0 === 'nil' && await g('usage:' + DAY) === '208366', 'P4 (' + why + '): the lost attempt 1 is charged R although the retry was refused');
+    t((await ledger()).every((m) => !m.startsWith(ID(1) + ':1:')), 'P4 (' + why + '): its reservation is released');
+    if (why === 'audio_off') { await R('DEL', 'cfg:audio_off'); r = await createAudio(1, { att: 2, exec: '1962', now: later + 1000 }); t(r.outcome === 'admitted' && await g('usage:' + DAY) === '208366', 'P4: the refused retry, tried again, is admitted without a second charge'); }
+  }
 
   console.log('[settle through the real nodes: Audio - Settle -> job9-store.lua]');
   await SETUP(); r = await createAudio(1, { sec: 1200 });
@@ -185,12 +199,20 @@ const ledger = async () => (await R('ZRANGE', 'aud:rvz', 0, -1)).sort();
 
   console.log('[cancel and the error workflow]');
   // cancel frees the slots at once, keeps the reservation, the late settle meters once (matrix 2)
-  await SETUP(); r = await createAudio(1, { sec: 1200 });
+  await SETUP(); r = await createAudio(1, { sec: 1200 }); let r2;
   { const cj = await runCode(codeOf(v9, 'Job - Plan'), { input: [J({ route: 'cancel', now: NOW + 1000, cfg: { rejectTtlS: 3600 }, id: ID(1), kh: sha(KEY(1)), key: KEY(1), nonce: '', modes: [] })], execution: { id: '1' } });
     const cp9 = cj[0].json; const out = await Promise.all(evalExpr(nodeOf(v9, 'Job - Cancel').parameters.jsonBody, cp9).map((c) => R(c))); t(out[0] === 'cancelled', 'cancel answers cancelled', out); }
-  t((await R('ZCARD', 'sth:jobs:run:audio')) === 0 && (await R('ZCARD', 'sth:jobs:run:bulk')) === 0 && (await ledger()).length === 1, 'cancel: both slots freed, the ledger member stays');
-  s = await settleWith(r, goodResult(61000)); t(s.res === 'settled:cancelled' && await g('usage:' + DAY) === '61000' && (await ledger()).length === 0 && (await R('EXISTS', 'sth:jobr:' + ID(1))) === 0, 'the cancelled call still finishes: metered once, reservation released, answer not stored');
-  r = await createAudio(2, { sid: SID2 }); t(r.outcome === 'admitted', 'the freed audio slot is usable at once');
+  t((await R('ZCARD', 'sth:jobs:run:audio')) === 1 && (await R('ZCARD', 'sth:jobs:run:bulk')) === 1 && (await ledger()).length === 1, 'cancel (H1): the audio and bulk slots and the ledger member stay: the call is still running in this container');
+  r2 = await createAudio(2, { sid: SID2 }); t(r2.outcome === 'running', 'H1: cancel, then a new chunk at once: running (the cancelled call still holds the audio slot)', r2.raw);
+  s = await settleWith(r, goodResult(61000)); t(s.res === 'settled:cancelled' && await g('usage:' + DAY) === '61000' && (await ledger()).length === 0 && (await R('ZCARD', 'sth:jobs:run:audio')) === 0 && (await R('EXISTS', 'sth:jobr:' + ID(1))) === 0, 'the cancelled call finishes: metered once, reservation released, slots freed at settle, answer not stored');
+  r = await createAudio(2, { sid: SID2 }); t(r.outcome === 'admitted', 'after the settle the audio slot is usable');
+  // H1 proof (Opus review): with cfg:daily_units 10,000,000, one sid looping create(1872 s) -> cancel six times was admitted six times (ZCARD aud:rvz 6, run sets 0): many 7.5 MB executions in one container
+  await SETUP({ du: 10000000 }); { const outs = [];
+    for (let i = 0; i < 6; i++) { const c = await createAudio(40 + i, { sec: 1872, exec: String(4000 + i) }); outs.push(c.outcome);
+      const cj = await runCode(codeOf(v9, 'Job - Plan'), { input: [J({ route: 'cancel', now: NOW + 1000, cfg: { rejectTtlS: 3600 }, id: ID(40 + i), kh: sha(KEY(40 + i)), key: KEY(40 + i), nonce: '', modes: [] })], execution: { id: '1' } });
+      await Promise.all(evalExpr(nodeOf(v9, 'Job - Cancel').parameters.jsonBody, cj[0].json).map((x) => R(x))); }
+    t(outs[0] === 'admitted' && outs.slice(1).every((o) => o === 'running'), 'H1: create -> cancel x6: only the first is admitted, the rest get running', outs);
+    t((await R('ZCARD', 'aud:rvz')) === 1 && (await R('ZCARD', 'sth:jobs:run:audio')) === 1, 'H1: one ledger member, one audio slot after the loop'); }
   // the error workflow
   const lookupLua = nodeOf(v9, 'Job - Error Lookup').parameters.jsonBody;
   const lookup = (exec) => R(evalExpr(lookupLua, { __exec: exec }));
@@ -201,12 +223,25 @@ const ledger = async () => (await R('ZRANGE', 'aud:rvz', 0, -1)).sort();
   t(e.res === 'settled:stored' && await g('usage:' + DAY) === 'nil' && await g('aud:sid:' + SID + ':' + DAY) === '0' && (await ledger()).length === 0 && (await R('ZCARD', 'sth:jobs:run:audio')) === 0, 'error BEFORE Gemini: 0 units, seconds back, reservation and slots released', e);
   { const h = await hall('sth:job:' + ID(1)); t(h.st === 'failed' && h.e === '{"code":"STH-SRV-500"}', 'stored as a failed record with a fixed code', h); }
   await SETUP(); r = await createAudio(1, { sec: 1200, exec: '5002' });
-  await R(evalExpr(nodeOf(v9, 'Audio - Mark Gemini').parameters.jsonBody.replace('$(\'Normalize Multipart Body\').first().json._job.id', JSON.stringify(ID(1)))));
-  t((await hall('sth:job:' + ID(1))).gem === '1', 'Audio - Mark Gemini sets gem=1');
+  const mark = (exec) => R(evalExpr(nodeOf(v9, 'Audio - Mark Gemini').parameters.jsonBody, { __exec: exec }));
+  { const ttl0 = await R('TTL', 'sth:jobx:5002'); await mark('5002'); await mark('5002');
+    t(await g('sth:jobx:5002') === `${ID(1)}|1|audio_transcribe|${SID}|${DAY}|1200|208366|1`, 'H3: Audio - Mark Gemini appends |1 to the execution key it owns (once, even if run twice)');
+    const ttl1 = await R('TTL', 'sth:jobx:5002'); t(ttl1 > 0 && ttl1 <= ttl0 && ttl1 > ttl0 - 5, 'H3: the mark keeps the TTL of the key (KEEPTTL)', [ttl0, ttl1]);
+    t((await hall('sth:job:' + ID(1))).gem === undefined, 'H3: nothing is written to the job record any more');
+    t(!/sth:job:/.test(nodeOf(v9, 'Job - Error Lookup').parameters.jsonBody) && nodeOf(v9, 'Job - Error Lookup').parameters.jsonBody === nodeOf(v8, 'Job - Error Lookup').parameters.jsonBody, 'H3: Error Lookup is the plain v8 GET of its one declared key (no undeclared-key Lua)');
+    t(!/KEYS\[1\],'gem'|HGET/.test(nodeOf(v9, 'Audio - Mark Gemini').parameters.jsonBody) && /"1", "sth:jobx:"/.test(nodeOf(v9, 'Audio - Mark Gemini').parameters.jsonBody), 'H3: the mark declares its key (KEYS[1] = sth:jobx:<execution>)');
+    let thrown = null; try { await mark('9999'); } catch (x) { thrown = String(x.message || x); } t(thrown !== null, 'the mark of an unknown execution is an error (the run stops: no Gemini call without the mark)', thrown); }
   e = await errorOutcome('5002', 'The workflow execution timed out');
   t(e.result.endsWith('|208366|1') && e.res === 'settled:stored' && await g('usage:' + DAY) === '208366' && await g('aud:sid:' + SID + ':' + DAY) === '1200', 'error AFTER Gemini was asked (timeout): R metered, seconds kept', e);
   { const h = await hall('sth:job:' + ID(1)); t(h.e === '{"code":"STH-AI-504"}', 'the code comes from the message (timeout -> STH-AI-504)', h); }
   e = await errorOutcome('5002', 'again'); t(e.res === 'dup' && await g('usage:' + DAY) === '208366', 'the error workflow after a settle that already ran: dup, no second charge (matrix 8)');
+  // M1: the flag belongs to the ATTEMPT (its own execution key): attempt 1 asked Gemini and got an unbilled 429, attempt 2 throws before Gemini -> charged 0, seconds back
+  await SETUP(); r = await createAudio(1, { sec: 1200, exec: '5101' }); await mark('5101');
+  await settleWith(r, { ok: false, error: { code: 'STH-AI-429', retryable: true, reason: 'rate' }, billed: false, units: 0, alarms: [] });
+  t(await g('usage:' + DAY) === 'nil' && await g('aud:sid:' + SID + ':' + DAY) === '0', 'M1 setup: attempt 1 (Gemini asked, 429) cost nothing');
+  r = await createAudio(1, { att: 2, sec: 1200, exec: '5102' }); t(r.outcome === 'admitted', 'M1: attempt 2 admitted');
+  e = await errorOutcome('5102', 'Error in Audio - Validate: boom');
+  t(e.result.endsWith('|208366') && e.res === 'settled:stored' && await g('usage:' + DAY) === 'nil' && await g('aud:sid:' + SID + ':' + DAY) === '0', 'M1: attempt 2 fails before Gemini: 0 units, seconds back (the gem flag of attempt 1 does not leak into it)', e);
   // non-audio error path unchanged
   await SETUP(); { const p = await plan(await rr(v9, { v: 1, op: 'create', sid: SID, job: { v: 1, op: 'create', id: ID(30), key: KEY(30), attempt: 1, mode: 'tutor' } }), NOW, v9, '6001'); await R(evalExpr(nodeOf(v9, 'Job - Admit').parameters.jsonBody, p)); }
   e = await errorOutcome('6001', 'HTTP 503 mock failure'); t(e.result === `${ID(30)}|1|tutor` && e.res === 'stored' && (await hall('sth:job:' + ID(30))).st === 'failed', 'a tutor job: lookup 3 fields, 5-key store, "stored" (as in v8)', e);
@@ -240,14 +275,32 @@ const ledger = async () => (await R('ZRANGE', 'aud:rvz', 0, -1)).sort();
   await R('SET', 'cfg:daily_units', 100000); b = await budget(); t(b.audioOn === false && b.reason === 'r_gt_ceiling', 'a bulk ceiling below the largest reserve: reason r_gt_ceiling', b);
   await R('SET', 'cfg:daily_units', 1000000); await R('SET', 'usage:' + DAY, 600000); b = await budget(); t(b.audioOn === false && b.reason === 'budget' && b.bulkRemaining === 0, 'day used up: audioOn false, reason budget, bulkRemaining 0', b);
   await SETUP(); await R('SET', 'cfg:jobs_max_running', 0); b = await budget(); t(b.audioOn === false && b.reason === 'off', 'jobs off: reason off', b);
+  await SETUP(); await R('SET', 'cfg:bulk_ratio', 0); b = await budget(); t(b.audioOn === false && b.reason === 'budget' && b.bulkRemaining === 0 && b.bulkFree === false, 'M3: cfg:bulk_ratio 0: audio held (reason budget), like J4 bulk', b); await R('SET', 'cfg:bulk_ratio', 'junk'); b = await budget(); t(b.audioOn === true && b.bulkRemaining === 1860000, 'M3: junk ratio: default 0.6', b);
   { const bad = (await runCode(codeOf(v9, 'Audio - Budget Reply'), { input: [J({ error: 'down' })], nodes: { 'Job - Plan': [J({ now: NOW, sid: SID })] } }))[0].json; t(bad.ok === true && bad.audioOn === true && bad.audioFree === true && bad.bulkRemaining === null, 'Redis down: display-only answer (on, free, no numbers); ADMIT still decides', bad); }
   { const noSid = await budget(''); t(noSid.audioSidSecondsLeft === null, 'no sid: no per-sign-in number'); }
 
   console.log('[small nodes]');
   { const out = (await runCode(codeOf(v9, 'Audio - Direct Refuse'), { input: [J({})] }))[0].json; t(out.ok === false && out.error.code === 'STH-INPUT-400' && out.error.reason === 'job_only', 'direct audio request: STH-INPUT-400 job_only'); }
-  { const al = async (alarms, executed = true) => runCode(codeOf(v9, 'Audio - Alarm'), { input: [J({})], nodes: executed ? { 'Audio - Settle': [J({ alarms })] } : {} });
-    let threw = null; try { await al(['model_unknown', 'tokens_mismatch']); } catch (e) { threw = e.message; } t(/STH-AUD-ALARM model_unknown,tokens_mismatch/.test(threw || ''), 'alarm: one short error naming the alarms', threw);
-    t((await al([])).length === 1 && (await al([], false)).length === 1, 'no alarms (or no audio chunk in this run): passes through'); threw = null; try { await al(['<script>']); } catch (e) { threw = e.message; } t(threw === null, 'an alarm name with odd characters is ignored'); }
+  { // M5: each alarm name mails at most once a day: IF (any alarm?) -> EVAL SET NX EX 86400 per name -> the throwing node mails only the names that were new
+    const ctxOf = (alarms, executed = true) => (name) => ({ isExecuted: executed && name === 'Audio - Settle', first: () => ({ json: name === 'Audio - Settle' ? { alarms } : { execution: { id: '1' } } }) });
+    const ev = (expr, alarms, executed = true) => new Function('$json', '$', '"use strict"; return (' + expr.slice(3, -2) + ');')({}, ctxOf(alarms, executed));
+    const gate = nodeOf(v9, 'Audio - Alarm?').parameters.conditions.conditions[0].leftValue;
+    t(ev(gate, ['model_unknown']) === true && ev(gate, []) === false && ev(gate, undefined) === false && ev(gate, ['model_unknown'], false) === false && ev(gate, ['<script>']) === false, 'M5: the gate is true only for a chunk with a well-formed alarm name');
+    const once = nodeOf(v9, 'Audio - Alarm Once').parameters.jsonBody;
+    await R('FLUSHALL');
+    let out = await R(ev(once, ['model_unknown', 'tokens_mismatch', '<x>']));
+    t(JSON.stringify(out) === JSON.stringify(['model_unknown', 'tokens_mismatch']), 'M5: first time: both names are new', out);
+    t((await R('TTL', 'aud:alarm:model_unknown:' + new Date().toISOString().slice(0, 10).replace(/-/g, ''))) > 86000, 'M5: the once-a-day key lives 24 h');
+    out = await R(ev(once, ['model_unknown', 'model_changed'])); t(JSON.stringify(out) === JSON.stringify(['model_changed']), 'M5: the same alarm again the same day: not new; another name is', out);
+    t(/"EVAL"/.test(once) && /KEYS/.test(once) && ev(once, ['a'])[2] === '1' && ev(once, ['a'])[3].startsWith('aud:alarm:a:'), 'M5: every key is declared (KEYS), no undeclared-key Lua');
+    const al = async (alarms, fresh, executed = true) => runCode(codeOf(v9, 'Audio - Alarm'), { input: [J(fresh === undefined ? { error: 'redis down' } : { result: fresh })], nodes: executed ? { 'Audio - Settle': [J({ alarms })] } : {} });
+    let threw = null; try { await al(['model_unknown', 'tokens_mismatch'], ['model_unknown', 'tokens_mismatch']); } catch (e) { threw = e.message; } t(/STH-AUD-ALARM model_unknown,tokens_mismatch/.test(threw || ''), 'alarm: one short error naming the new alarms', threw);
+    threw = null; try { await al(['model_unknown', 'tokens_mismatch'], ['tokens_mismatch']); } catch (e) { threw = e.message; } t(threw === 'STH-AUD-ALARM tokens_mismatch', 'M5: only the names claimed for today are mailed', threw);
+    t((await al(['model_unknown'], [])).length === 1, 'M5: all names already mailed today: no error');
+    threw = null; try { await al(['model_unknown'], undefined); } catch (e) { threw = e.message; } t(/STH-AUD-ALARM model_unknown/.test(threw || ''), 'M5: the claim failed (Redis down): the alarm is still mailed (fail open)', threw);
+    t((await al([], [], false)).length === 1, 'no alarms (or no audio chunk in this run): passes through'); threw = null; try { await al(['<script>'], ['<script>']); } catch (e) { threw = e.message; } t(threw === null, 'an alarm name with odd characters is ignored');
+    const lk = (n) => (v9.connections[n] && v9.connections[n].main[0] || []).map((x) => x.node).join();
+    t(lk('Job - Store Outcome') === 'Audio - Alarm?' && v9.connections['Audio - Alarm?'].main[0][0].node === 'Audio - Alarm Once' && !v9.connections['Audio - Alarm?'].main[1] && lk('Audio - Alarm Once') === 'Audio - Alarm', 'M5: Store -> Alarm? -> (true) Alarm Once -> Alarm; the false branch ends'); }
   { const j = await createAudio(1); void j; }
 
   console.log('[the extra-origin build]');

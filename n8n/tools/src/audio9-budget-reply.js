@@ -11,7 +11,7 @@ const num = (x) => { const t = text(x); return t !== '' && Number.isFinite(Numbe
 const used = num(usageRaw) === null ? 0 : num(usageRaw);
 const ceiling = num(ceilRaw);
 const ratioN = num(ratioRaw);
-const ratio = ratioN !== null && ratioN > 0 && ratioN <= 1 ? ratioN : 0.6;
+const ratio = ratioN !== null && ratioN >= 0 && ratioN <= 1 ? ratioN : 0.6;
 const bulkCeiling = ceiling !== null && ceiling > 0 ? Math.floor(ceiling * ratio) : null;
 const members = Array.isArray(ledgerRaw) ? ledgerRaw : [];
 const live = members.reduce((n, m) => { const mm = /:(\d{1,10})$/.exec(String(m)); return n + (mm ? Number(mm[1]) : 270000); }, 0); // a member without a readable R counts at the largest R
@@ -27,6 +27,7 @@ const sidLeft = plan.sid ? Math.max(0, sidCap - (num(sidRaw) === null ? 0 : num(
 let reason = '';
 if (off || jobsOff) reason = 'off';
 else if (ok && (ceiling === null || ceiling <= 0)) reason = 'budget';
+else if (bulkCeiling === 0) reason = 'budget'; // cfg:bulk_ratio 0: the owner holds bulk work back (M3)
 else if (bulkCeiling !== null && bulkCeiling < 270000) reason = 'r_gt_ceiling';
 else if (bulkRemaining !== null && bulkRemaining <= 0) reason = 'budget';
 else if (ok && running >= maxRun) reason = 'running';

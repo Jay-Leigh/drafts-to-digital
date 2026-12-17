@@ -11,10 +11,10 @@ local now,R,sec,mem=int(ARGV[1]),int(ARGV[2]),int(ARGV[3]),ARGV[4]   -- mem = id
 if not now or not R or not sec then return 'bad' end
 local ceil=int(redis.call('GET',KEYS[4]))
 if not ceil or ceil<=0 then return 'budget' end                       -- M7: fail closed
-local ratio=tonumber(redis.call('GET',KEYS[5]) or '') if not ratio or ratio~=ratio or ratio<=0 or ratio>1 then ratio=tonumber(ARGV[6]) end
+local ratio=tonumber(redis.call('GET',KEYS[5]) or '') if not ratio or ratio~=ratio or ratio<0 or ratio>1 then ratio=tonumber(ARGV[6]) end
 local pm=redis.call('HGET',KEYS[1],'rm')                              -- a lost earlier attempt: charge it once, then retry
 if pm then local pa=redis.call('HGET',KEYS[1],'ra')
-  if redis.call('HSETNX',KEYS[1],'sd'..pa,now)==1 then redis.call('INCRBY',KEYS[3],int(string.match(pm,':(%d+)$')) or R) end
+  if redis.call('HSETNX',KEYS[1],'sd'..pa,now)==1 then redis.call('INCRBY',KEYS[3],int(string.match(pm,':(%d+)$')) or R) redis.call('EXPIRE',KEYS[3],259200) end
   redis.call('ZREM',KEYS[2],pm) end
 redis.call('ZREMRANGEBYSCORE',KEYS[2],'-inf',now)                     -- expired reservations heal themselves
 local sum=0 for _,m in ipairs(redis.call('ZRANGE',KEYS[2],0,-1)) do sum=sum+(int(string.match(m,':(%d+)$')) or 270000) end
@@ -29,12 +29,22 @@ if c[1] then
   if c[1]~=ARGV[8] then return {'keymismatch'} end
   local a=tonumber(c[3]) local lost=c[2]=='running' and now>tonumber(c[4])+tonumber(ARGV[14])
   if not ((c[2]=='rejected' and att==a) or ((c[2]=='failed' or lost) and att==a+1)) then return {'duplicate',c[2]} end
-  if lost then redis.call('ZREM',KEYS[13],ARGV[16]..':'..c[3]) redis.call('ZREM',KEYS[14],ARGV[16]..':'..c[3]) end
+  if lost then redis.call('ZREM',KEYS[13],ARGV[16]..':'..c[3]) redis.call('ZREM',KEYS[14],ARGV[16]..':'..c[3])
+    -- M6: the lost attempt is charged HERE, before any refusal below can end the script (a refused retry used to leave attempt 1 uncharged and cut the record to the 1 h reject TTL).
+    -- Same step as in money(); the settle marker makes the second run in money() a no-op.
+    local pm=redis.call('HGET',KEYS[1],'rm')
+    if pm then local pa=redis.call('HGET',KEYS[1],'ra')
+      if redis.call('HSETNX',KEYS[1],'sd'..pa,ARGV[1])==1 then
+        local n=tonumber(string.match(pm,':(%d+)$')) if not n or n~=n or n<0 or n>1e12 then n=tonumber(ARGV[2]) end
+        if n and n==n and n>=0 and n<=1e12 then redis.call('INCRBY',KEYS[3],math.floor(n+0.5)) redis.call('EXPIRE',KEYS[3],259200) end
+      end
+      redis.call('ZREM',KEYS[2],pm) end
+  end
 end
 local o=tonumber(redis.call('GET',KEYS[10]) or '') local cap=tonumber(ARGV[13]) if o then cap=math.max(0,math.min(o,12)) end
 local function rej(code) redis.call('HSET',KEYS[1],'kh',ARGV[8],'m',ARGV[9],'st','rejected','a',att,'c',now,'e',code) redis.call('EXPIRE',KEYS[1],ARGV[18]) end
 if cap==0 then rej('{"code":"STH-JOB-503"}') return {'off'} end
-local ao=redis.call('GET',KEYS[12])
+local ao=redis.call('GET',KEYS[12]) if ao then ao=string.match(ao,'^%s*(.-)%s*$') end   -- L5: trimmed, as the budget reply does
 if ao and ao~='' and ao~='0' then rej('{"code":"STH-AUD-503","reason":"off"}') return {'audio_off'} end
 local mine=redis.call('ZCOUNT',KEYS[13],'('..ARGV[10],'+inf') local bulk=redis.call('ZCOUNT',KEYS[14],'('..ARGV[10],'+inf') local total=bulk
 for i=15,#KEYS do total=total+redis.call('ZCOUNT',KEYS[i],'('..ARGV[10],'+inf') end

@@ -1508,8 +1508,8 @@ function buildV9(v8) {
   const validate = codeNode('Audio - Validate', audioLib + src('audio9-validate.js'), [X + 224, Y - 100], { notes: 'Every refusal before any money is spent on Gemini: the MP3 is walked frame by frame (MPEG-2 L3, 16 kHz, mono, 32 kbps, 144-byte frames, no tags, no Xing / Info / VBRI), the duration comes ONLY from the walked frames and must agree with the claimed seconds, and the request fields are checked strictly. A refusal is a fixed STH-AUD-413 with a reason; it never echoes bytes. Never throws.' });
   const valid = ifNode('Audio - Valid?', '={{ $json.ok === true }}', [X + 448, Y - 100]);
   const build = codeNode('Audio - Build Request', audioLib + src('audio9-build-request.js'), [X + 672, Y - 200], { notes: 'Builds the one Gemini request: inline audio (base64, at most 10 MB), the server-held prompt audio-2026-12-a, JSON schema, temperature 0, maxOutputTokens = min(24000, 16 x seconds). Returns only {geminiPayload, ctx}.' });
-  const mark = redisNode('Audio - Mark Gemini', `={{ ["EVAL", "if redis.call('EXISTS',KEYS[1])==1 then redis.call('HSET',KEYS[1],'gem',1) redis.call('EXPIRE',KEYS[1],ARGV[1]) end return 1", "1", "sth:job:" + $('Normalize Multipart Body').first().json._job.id, "259200"] }}`, [X + 896, Y - 200], {
-    notes: 'Sets gem=1 on the job record right before Gemini is asked. The error workflow meters R only when it is set (a run that fails earlier costs nothing). If this write fails the run stops here: no Gemini call without the mark.',
+  const mark = redisNode('Audio - Mark Gemini', `={{ ["EVAL", ${JSON.stringify("local v=redis.call('GET',KEYS[1]) if not v then return redis.error_reply('no jobx') end if string.sub(v,-2)~='|1' then redis.call('SET',KEYS[1],v..'|1','KEEPTTL') end return 1")}, "1", "sth:jobx:" + String($execution.id)] }}`, [X + 896, Y - 200], {
+    notes: 'Appends `|1` to this execution\'s own map key sth:jobx:<execution> (KEYS[1], declared; the TTL is kept) right before Gemini is asked. "Job - Error Lookup" is a plain GET of that key and the error workflow meters R only when the flag is there (a run that fails earlier costs nothing). The flag belongs to the attempt (the key is per execution), not to the job. If this write fails, or the key is gone, the run stops here: no Gemini call without the mark.',
   });
   mark.onError = undefined; // a failed mark must stop the run (the error workflow then settles it at 0)
   mark.parameters.options.timeout = 5000;
@@ -1526,8 +1526,14 @@ function buildV9(v8) {
   const parse = codeNode('Audio - Parse', audioLib + src('audio9-parse.js'), [X + 1344, Y - 200], { notes: 'Gemini answer (or its failure) to the stored result or a fixed code with the units to meter. Never throws, never logs audio or text. Schema, clamps, loop test, 512 KB limit, truncated / empty answers.' });
   const settle = codeNode('Audio - Settle', audioLib + src('audio9-settle.js'), [X + 1568, Y - 100], { notes: 'Builds the 9-key settle call (job9-store.lua): the actual units (or R for a billed failure, 0 for a refusal or an unbilled answer, which also gives the sign-in seconds back), the reservation released, the slots freed, the answer stored (24 h).' });
   const refuse = codeNode('Audio - Direct Refuse', src('audio9-direct-refuse.js'), [X + 224, Y + 100], { notes: 'A direct (not a job) audio request: STH-INPUT-400 reason job_only.' });
-  const alarm = codeNode('Audio - Alarm', src('audio9-alarm.js'), [23712 + 224, 2112 + 160], { notes: 'After the answer is stored: tokens_mismatch / model_unknown / model_changed raise ONE short error (mailed to the owner). A normal chunk, any other mode and the error workflow end without an error.' });
-  wf.nodes.push(jobGate, validate, valid, build, mark, call, parse, settle, refuse, alarm);
+  const alarmGate = ifNode('Audio - Alarm?', "={{ $('Audio - Settle').isExecuted && (($('Audio - Settle').first().json.alarms || []).filter((a) => typeof a === 'string' && /^[a-z_]{1,24}$/.test(a)).length > 0) }}", [23712 + 224, 2112 + 160]);
+  alarmGate.notes = 'After the answer is stored: true only for an audio chunk whose answer showed an alarm (tokens_mismatch / model_unknown / model_changed). A normal chunk, any other mode and the error workflow end here (no extra Redis call).';
+  const alarmOnce = redisNode('Audio - Alarm Once', `={{ (() => { const names = ($('Audio - Settle').first().json.alarms || []).filter((a) => typeof a === 'string' && /^[a-z_]{1,24}$/.test(a)).slice(0, 3); const day = new Date().toISOString().slice(0, 10).replace(/-/g, ''); return ["EVAL", ${JSON.stringify("local out={} for i=1,#KEYS do if redis.call('SET',KEYS[i],'1','NX','EX',86400) then out[#out+1]=ARGV[i] end end return out")}, String(names.length), ...names.map((n) => 'aud:alarm:' + n + ':' + day), ...names]; })() }}`, [23712 + 448, 2112 + 160], {
+    notes: 'One EVAL: SET aud:alarm:<name>:<day> 1 NX EX 86400 for each alarm name (one declared key each). Answers the names that were NEW today; "Audio - Alarm" mails only those, so each alarm mails at most once a day and cannot use up the 50 mails a day of the error workflow. If this call fails the alarm is still mailed.',
+  });
+  alarmOnce.parameters.options.timeout = 5000;
+  const alarm = codeNode('Audio - Alarm', src('audio9-alarm.js'), [23712 + 672, 2112 + 160], { notes: 'Raises ONE short error (mailed to the owner by the error workflow) naming the alarms that were new today (claimed by "Audio - Alarm Once").' });
+  wf.nodes.push(jobGate, validate, valid, build, mark, call, parse, settle, refuse, alarmGate, alarmOnce, alarm);
   link(c, 'Route by Mode', 'Audio - Job?', 14);
   link(c, 'Audio - Job?', 'Audio - Validate', 0);
   link(c, 'Audio - Job?', 'Audio - Direct Refuse', 1);
@@ -1540,17 +1546,18 @@ function buildV9(v8) {
   link(c, 'Audio - Call Gemini', 'Audio - Parse');
   link(c, 'Audio - Parse', 'Audio - Settle');
   link(c, 'Audio - Settle', 'Job - Store Outcome');
-  link(c, 'Job - Store Outcome', 'Audio - Alarm');
+  link(c, 'Job - Store Outcome', 'Audio - Alarm?');
+  link(c, 'Audio - Alarm?', 'Audio - Alarm Once', 0);
+  link(c, 'Audio - Alarm Once', 'Audio - Alarm');
 
   // ── e. Settle for everything: job9-store.lua (5 keys = job7-store.lua; 9 keys = the audio settle with the ledger and the marker) ──
   const sto = byName(wf, 'Job - Store Outcome');
   sto.parameters.jsonBody = `={{ ["EVAL", ${JSON.stringify(lua('job9-store.lua'))}, String($json.keys.length), ...$json.keys, ...$json.argv] }}`;
   sto.notes = 'STORE (atomic). 5 keys: as v7. 9 keys (audio, v9): the settle marker sd<attempt> is taken FIRST, so a cancelled, stale, replayed or error-workflow settle meters exactly once; releases the ledger reservation, meters usage, refunds the sign-in seconds of an unbilled failure, then the v7 state logic.';
 
-  // ── f. Error workflow: the lookup also reads gem, audio jobs settle through the 9-key script ──
+  // ── f. Error workflow: the lookup is unchanged (a plain GET; the audio flag `|1` sits in the key itself), audio jobs settle through the 9-key script ──
   const el = byName(wf, 'Job - Error Lookup');
-  el.parameters.jsonBody = `={{ ["EVAL", ${JSON.stringify("local v=redis.call('GET',KEYS[1]) if not v then return false end local id=string.match(v,'^([^|]+)') if id and redis.call('HGET','sth:job:'..id,'gem') then return v..'|1' end return v")}, "1", "sth:jobx:" + String((($('Error Trigger').first().json || {}).execution || {}).id)] }}`;
-  el.notes = 'Maps the failed execution to its job: `jobId|attempt|mode` (audio: `jobId|attempt|mode|sid|day|seconds|R`, plus `|1` when Gemini may have been called).';
+  el.notes = 'Maps the failed execution to its job: `jobId|attempt|mode` (audio: `jobId|attempt|mode|sid|day|seconds|R`, plus `|1` when Gemini may have been called: written by "Audio - Mark Gemini" into this same key; the lookup stays a plain GET as in v8).';
   const isJob = byName(wf, 'Job - Error Is Job?');
   isJob.parameters.conditions.conditions[0].leftValue = mustReplace(isJob.parameters.conditions.conditions[0].leftValue, "$json.result.split('|').length === 3", "$json.result.split('|').length >= 3");
   const eo = byName(wf, 'Job - Error Outcome');
@@ -1558,10 +1565,10 @@ function buildV9(v8) {
   if (!eo.parameters.jsCode.endsWith(oldEo)) throw new Error('Job - Error Outcome: unexpected tail');
   eo.parameters.jsCode = eo.parameters.jsCode.slice(0, eo.parameters.jsCode.length - oldEo.length) + audioLib + '\n' + src('job9-error-outcome.js');
 
-  // ── g. Cancel frees the audio slot (the ledger member stays until settle); claim answers 404 for audio ──
+  // ── g. Cancel keeps the audio slots until the settle (the call still runs); claim answers 404 for audio ──
   const cancel = byName(wf, 'Job - Cancel');
   cancel.parameters.jsonBody = `={{ $json.jobs.map((j) => ["EVAL", ${JSON.stringify(lua('job9-cancel.lua'))}, "4", j.job, j.jobr, "sth:jobs:run:audio", "sth:jobs:run:bulk", j.kh, String($json.now), String($json.rejectTtlS), j.id]) }}`;
-  cancel.notes = 'CANCEL: marks a running or rejected job cancelled (result discarded) when the key hash matches. An AUDIO chunk also frees its audio and bulk slots at once (v9); its ledger reservation stays until it settles, so a cancelled call is still metered once.';
+  cancel.notes = 'CANCEL: marks a running or rejected job cancelled (result discarded) when the key hash matches. An AUDIO chunk keeps its audio and bulk slots and its ledger reservation until it settles (v9, review H1): the Gemini call is not stopped by a cancel and still holds memory in this container, so a cancelled call still counts against the caps and is still metered once.';
   const claim = byName(wf, 'Job - Claim');
   claim.parameters.jsonBody = mustReplace(claim.parameters.jsonBody, JSON.stringify(lua('job-claim.lua')), JSON.stringify(lua('job9-claim.lua')));
 

@@ -21,10 +21,10 @@ const AUDIO_WEIGHTS = [
   ['gemini-3-flash-preview', 3.34],
 ];
 
-// The same rule the Lua scripts use: finite, 0..1e9, rounded; anything else is null.
+// The same rule the Lua scripts use: finite, 0..1e12, rounded; anything else is null.
 function audioInt(x) {
   const n = typeof x === 'string' && x.trim() === '' ? NaN : Number(x);
-  if (!Number.isFinite(n) || n < 0 || n > 1e9) return null;
+  if (!Number.isFinite(n) || n < 0 || n > 1e12) return null;
   return Math.floor(n + 0.5);
 }
 
