@@ -826,7 +826,11 @@
     .studio-panel h3 { font-size: 18px; line-height: 1.2; margin: 0; }
     .studio-sources { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 180px); max-height: calc(100dvh - 180px); }
     .studio-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .studio-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 13px; font-weight: 500; color: #2c5f2d; text-decoration: underline; }
+    .studio-add-drop { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 14px; margin-bottom: 12px; text-align: center; font-family: inherit; font-size: 14px; color: rgba(26,46,28,0.75); background: #fcfbf7; border: 2px dashed rgba(212,201,168,0.9); border-radius: 12px; cursor: pointer; }
+    .studio-add-drop:hover, .studio-add-drop.dragover { border-color: #2c5f2d; background: rgba(44,95,45,0.04); }
+    .studio-add-drop[aria-busy="true"] { opacity: .6; cursor: progress; }
+    .studio-add-search { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 14px; margin-bottom: 10px; font-family: inherit; font-size: 16px; border: 2px solid rgba(212,201,168,0.6); border-radius: 10px; }
+    .studio-link { background: none; border: 0; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 13px; font-weight: 500; color: #2c5f2d; text-decoration: underline; }
     .studio-selectall { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 4px; margin-bottom: 6px; font-size: 13px; color: rgba(26,46,28,0.75); cursor: pointer; }
     .studio-selectall input { width: 18px; height: 18px; accent-color: #2c5f2d; flex-shrink: 0; }
     .studio-check, .studio-field > label.studio-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 14px; font-weight: 600; color: rgba(26,46,28,0.8); cursor: pointer; }
@@ -1970,11 +1974,18 @@
       color: #1a2e1c;
       margin-bottom: 20px;
     }
-    .tutor-landing-search {
+    .tutor-landing-bar {
       width: 100%;
       max-width: 560px;
-      position: relative;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
       margin-bottom: 28px;
+    }
+    .tutor-landing-search {
+      flex: 1 1 auto;
+      min-width: 0;
+      position: relative;
     }
     .tutor-landing-search input {
       width: 100%;
@@ -2070,11 +2081,14 @@
       padding: 24px 0;
     }
     .tutor-landing-newchat {
-      margin-top: 8px;
+      flex: 0 0 auto;
+      min-height: 44px;
+      justify-content: center;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 10px 20px;
+      padding: 10px 18px;
       font-family: 'Outfit', sans-serif;
       font-size: 14px;
       font-weight: 500;
@@ -2086,6 +2100,10 @@
       transition: background 0.2s ease;
     }
     .tutor-landing-newchat:hover { background: #1e4620; }
+    @media (max-width: 420px) {
+      .tutor-landing-newchat { min-width: 44px; padding: 10px; }
+      .tutor-landing-newchat .tutor-newchat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    }
     @media (max-width: 600px) {
       .tutor-landing { padding: 28px 16px 24px; }
       .tutor-landing h2 { font-size: 26px; }
@@ -3535,7 +3553,7 @@
               <section id="studioSourcesPanel" class="studio-panel studio-sources" aria-labelledby="studioSourcesTitle">
                 <div class="studio-panel-head">
                   <h3 id="studioSourcesTitle">Sources</h3>
-                  <a class="studio-link" href="#knowledge">+ Add</a>
+                  <button type="button" class="studio-link" id="studioAddBtn" aria-haspopup="dialog">+ Add a source</button>
                 </div>
                 <label id="studioSelectAllRow" class="studio-selectall" hidden>
                   <input type="checkbox" id="studioSelectAll" />
@@ -3650,15 +3668,17 @@
           <!-- Tutor Landing Page -->
           <div class="tutor-landing" id="tutorLanding">
             <h2>Tutor</h2>
+            <div class="tutor-landing-bar">
             <div class="tutor-landing-search">
               <input type="text" id="tutorLandingSearch" placeholder="Search your chats..." aria-label="Search tutor chats" />
               <svg class="tutor-landing-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
-            <div class="tutor-landing-results" id="tutorLandingResults"></div>
-            <button class="tutor-landing-newchat" id="tutorLandingNewChat" aria-label="Start a new chat">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              New chat
+            <button class="tutor-landing-newchat" id="tutorLandingNewChat" aria-label="Start a new chat" title="New chat">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span class="tutor-newchat-label">New chat</span>
             </button>
+            </div>
+            <div class="tutor-landing-results" id="tutorLandingResults"></div>
           </div>
           <!-- Tutor Chat Shell -->
           <div class="tutor-shell" id="tutorShell">
@@ -3955,6 +3975,33 @@
   </div>
 
   <!-- ============ STUDY STUDIO DIALOG ============ -->
+  <!-- ============ STUDY STUDIO: ADD A SOURCE (same pick-or-upload experience as the Tutor attach button; never leaves the Studio) ============ -->
+  <div id="studioAddModal" class="modal-overlay">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="studioAddTitle">
+      <div class="modal-head">
+        <div>
+          <h3 class="text-lg" id="studioAddTitle">Add a source</h3>
+          <p class="text-xs text-ink/45">Tick items from your Knowledge Bay, or add a file. New files are saved to your Knowledge Bay.</p>
+        </div>
+        <button type="button" class="studio-close" id="studioAddClose" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <button type="button" class="studio-add-drop" id="studioAddDrop">Drop a file here or <span class="text-accent underline">browse</span></button>
+        <input type="file" id="studioAddFile" multiple class="hidden" tabindex="-1" aria-hidden="true" />
+        <input type="search" id="studioAddSearch" class="studio-add-search" placeholder="Search your Knowledge Bay..." aria-label="Search your Knowledge Bay" />
+        <div id="studioAddList" class="studio-source-list"></div>
+      </div>
+      <div class="modal-foot studio-dialog-foot">
+        <div id="studioAddMeter" class="studio-meter">
+          <p id="studioAddMeterText" class="studio-meter-text"></p>
+          <div class="studio-meter-bar" role="meter" id="studioAddMeterBar" aria-label="Amount of source material" aria-valuemin="0" aria-valuemax="900000" aria-valuenow="0" aria-valuetext=""><span class="studio-meter-fill" id="studioAddMeterFill"></span></div>
+          <p id="studioAddReason" class="studio-reason" role="status"></p>
+        </div>
+        <div class="studio-foot-actions"><button type="button" class="studio-btn primary" id="studioAddDone">Done</button></div>
+      </div>
+    </div>
+  </div>
+
   <div id="studioDialog" class="modal-overlay studio-dialog">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="studioDialogTitle">
       <div class="modal-head">
@@ -4670,6 +4717,7 @@
 
       // Tutor attach modal
       tutorAttachModal:     $('tutorAttachModal'),
+      studioAddModal:       $('studioAddModal'),
       tutorAttachList:      $('tutorAttachList'),
       tutorAttachConfirm:   $('tutorAttachConfirm'),
       tutorAttachClose:     $('tutorAttachClose'),
@@ -7832,23 +7880,26 @@
       return _loadedScripts.get(src);
     }
 
-    async function kbHandleFiles(fileList) {
-      const files = Array.from(fileList);
-      if (!files.length) return;
-
-      dom.kbExtractingNote.classList.remove('hidden');
-
-      let added = 0, failed = 0;
-      for (const file of files) {
-        dom.kbExtractingLabel.textContent = `Processing ${file.name}\u2026`;
+    // Saves files to the Knowledge Bay one by one (an error toast per failed file); returns the saved entries. Used by the Knowledge Bay page and the Study Studio.
+    async function kbSaveFiles(fileList, onEach) {
+      const saved = [];
+      for (const file of Array.from(fileList || [])) {
+        if (onEach) onEach(file);
         try {
-          await kb.add(file);
-          added++;
+          saved.push(await kb.add(file));
         } catch (e) {
-          failed++;
           showToast(e instanceof AppError ? errorToastText(e) : (e.message || `Failed to add ${file.name}`), 'error');
         }
       }
+      return saved;
+    }
+
+    async function kbHandleFiles(fileList) {
+      if (!Array.from(fileList).length) return;
+
+      dom.kbExtractingNote.classList.remove('hidden');
+      const saved = await kbSaveFiles(fileList, (file) => { dom.kbExtractingLabel.textContent = `Processing ${file.name}\u2026`; });
+      const added = saved.length;
 
       dom.kbExtractingNote.classList.add('hidden');
       if (added) showToast(`${added} item${added > 1 ? 's' : ''} saved to Knowledge Bay`);
@@ -8442,6 +8493,7 @@
       }
 
       if (name !== 'studio' && studio.dialog.tool) studio.closeDialog(false);
+      if (name !== 'studio' && studio.addOpen()) studio.closeAdd();
       if (name === 'studio') studio.show(arg).catch(err => console.warn('[STH] Study Studio view failed:', err));
       if (name === 'audio') audio.show(arg).catch(err => console.warn('[STH] Audio view failed:', err));
 
@@ -15950,14 +16002,15 @@
       },
 
       // Redraws a list and keeps the keyboard focus on the same checkbox
-      drawList(container, peek) {
+      drawList(container, peek, query = '') {
         const focused = document.activeElement && container.contains(document.activeElement) ? document.activeElement.dataset.studioSource : null;
         if (kb.loading) { renderSkeleton(container, 'skeleton-studio-row', 4); return; }
         container.removeAttribute('aria-busy');
-        const items = kb.list();
+        const q = query.trim().toLowerCase();
+        const items = kb.list().filter(it => !q || String(it.name).toLowerCase().includes(q));
         container.innerHTML = items.length
           ? items.map(it => this.rowHtml(it, peek)).join('')
-          : '<p class="studio-source-empty">Your Knowledge Bay is empty. Add notes, PDFs or links first.</p><a class="studio-btn" href="#knowledge">Go to Knowledge Bay</a>';
+          : q ? '<p class="studio-source-empty">No sources match your search.</p>' : '<p class="studio-source-empty">Your Knowledge Bay is empty. Add notes, PDFs or links first.</p>' + (container.id === 'studioSourceList' ? '<button type="button" class="studio-btn" data-studio-add>Add a source</button>' : '');
         if (focused) { const cb = [...container.querySelectorAll('input[data-studio-source]')].find(c => c.dataset.studioSource === focused); if (cb) cb.focus(); }
       },
 
@@ -15970,6 +16023,7 @@
         this.el('studioSourceHint').textContent = !kb.loading && kb.cache.some(i => i.type === 'pdf' && !(i.schemaVersion >= 3))
           ? 'Page numbers are saved for PDFs added from now on. Re-add older PDFs if you want page references.' : '';
         if (this.dialog.tool) this.drawList(this.el('studioDialogSources'), false);
+        if (this.addOpen()) this.drawList(this.el('studioAddList'), false, this.el('studioAddSearch').value);
         this.syncSelectionViews();
       },
 
@@ -15994,6 +16048,7 @@
         this.el('studioSourcesReason').textContent = plan.count || plan.unusable.length ? plan.reason : '';
         this.el('studioMeter').hidden = kb.loading || !kb.cache.length;
         this.updateTools();
+        if (this.addOpen()) this.drawMeter(plan, { box: 'studioAddMeter', text: 'studioAddMeterText', bar: 'studioAddMeterBar', fill: 'studioAddMeterFill' }), this.el('studioAddReason').textContent = plan.count || plan.unusable.length ? plan.reason : '';
         if (this.dialog.tool) this.drawDialogState(plan);
       },
 
@@ -16561,6 +16616,30 @@
         this.syncSelectionViews();
       },
 
+      // ── add a source (in place: tick Knowledge Bay items, or save a file there and tick it) ──
+      addOpen() { return this.wired && this.el('studioAddModal').classList.contains('open'); },
+      openAdd() {
+        this.wire();
+        if (this.addOpen() || this.dialog.tool) return;
+        this.el('studioAddSearch').value = '';
+        this.el('studioAddModal').classList.add('open');
+        this.renderSources();
+        queueMicrotask(() => this.el('studioAddDrop').focus()); // after the Escape handler has noted the opener
+      },
+      closeAdd() { this.el('studioAddModal').classList.remove('open'); },
+      async addFiles(fileList) {
+        const drop = this.el('studioAddDrop');
+        if (drop.getAttribute('aria-busy') === 'true') return;
+        drop.setAttribute('aria-busy', 'true');
+        try {
+          const saved = await kbSaveFiles(fileList);
+          for (const entry of saved) if (studioEstimate(entry).state !== 'notUsable') this.selection.add(entry.id);
+          if (saved.length) { this.saveSelection(); showToast(`${saved.length} added to your sources and saved to Knowledge Bay`); }
+          renderKbGrid();
+          this.renderSources();
+        } finally { drop.removeAttribute('aria-busy'); }
+      },
+
       // ── dialog ──
       openDialog(tool, prefill = {}) {
         const t = STUDIO_TOOLS[tool];
@@ -16992,6 +17071,21 @@
         this.el('studioSourceList').addEventListener('change', onRowChange);
         this.el('studioDialogSources').addEventListener('change', onRowChange);
         this.el('studioSourceList').addEventListener('click', (e) => { const peek = e.target.closest('[data-studio-peek]'); if (peek) openKbReader(peek.dataset.studioPeek, 'studio'); });
+        this.el('studioAddList').addEventListener('change', onRowChange);
+        this.el('studioAddBtn').addEventListener('click', () => this.openAdd());
+        this.el('studioSourceList').addEventListener('click', (e) => { if (e.target.closest('[data-studio-add]')) this.openAdd(); });
+        this.el('studioAddClose').addEventListener('click', () => this.closeAdd());
+        this.el('studioAddDone').addEventListener('click', () => this.closeAdd());
+        this.el('studioAddModal').addEventListener('click', (e) => { if (e.target === this.el('studioAddModal')) this.closeAdd(); });
+        this.el('studioAddSearch').addEventListener('input', () => this.drawList(this.el('studioAddList'), false, this.el('studioAddSearch').value));
+        const drop = this.el('studioAddDrop'), fileIn = this.el('studioAddFile');
+        fileIn.accept = SUPPORTED_ACCEPT;
+        drop.addEventListener('click', () => fileIn.click());
+        fileIn.addEventListener('click', (e) => { e.target.value = null; });
+        fileIn.addEventListener('change', (e) => this.addFiles(e.target.files));
+        ['dragenter', 'dragover'].forEach(evt => this.el('studioAddModal').addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add('dragover'); }));
+        ['dragleave', 'drop'].forEach(evt => this.el('studioAddModal').addEventListener(evt, (e) => { e.preventDefault(); if (evt === 'drop' || e.target === this.el('studioAddModal')) drop.classList.remove('dragover'); }));
+        this.el('studioAddModal').addEventListener('drop', (e) => this.addFiles(e.dataTransfer.files));
         this.el('studioSelectAll').addEventListener('change', (e) => this.selectAll(e.target.checked));
         this.el('studioToolGrid').addEventListener('click', (e) => {
           const tile = e.target.closest('.studio-tile');
@@ -19538,6 +19632,7 @@
       { el: document.getElementById('historyResultModal'), close: () => document.getElementById('historyResultModal').classList.remove('open') },
       { el: dom.kbPickerModal,       close: closeKbPicker },
       { el: dom.tutorAttachModal,    close: closeTutorAttach },
+      { el: dom.studioAddModal,      close: () => studio.closeAdd() },
       { el: dom.refsKbAttachModal,   close: closeRefsKbAttach },
       { el: dom.scrapePreviewModal,  close: closeScrapePreview }
     ];
