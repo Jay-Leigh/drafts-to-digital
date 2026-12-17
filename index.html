@@ -2552,7 +2552,7 @@
     .pdf-drop { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 16px; background: white; border: 2px dashed rgba(44,95,45,0.4); border-radius: 14px; transition: background .2s, border-color .2s; }
     .pdf-drop.is-over { border-color: #2c5f2d; background: rgba(44,95,45,0.06); }
     .pdf-drop p { margin: 0; font-size: 14px; color: #1a2e1c; }
-    .pdf-drop .pdf-btn { min-height: 44px; }
+    .pdf-drop .pdf-btn { min-height: 40px; }
     .pdf-hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: rgba(26,46,28,0.72); overflow-wrap: anywhere; }
     .pdf-msg { margin: 0; font-size: 13.5px; line-height: 1.45; color: #1a2e1c; overflow-wrap: anywhere; }
     .pdf-msg[hidden], .pdf-pass[hidden], .pdf-note[hidden] { display: none; }
@@ -2569,7 +2569,6 @@
     .pdf-pass label { font-size: 13px; color: rgba(26,46,28,0.8); }
     .pdf-pass input { width: 100%; font: inherit; padding: 9px 10px; min-height: 44px; border: 1px solid rgba(212,201,168,0.9); border-radius: 10px; box-sizing: border-box; }
     .pdf-row { display: flex; flex-wrap: wrap; gap: 8px; }
-    .pdf-row .studio-btn, .pdf-file-head .studio-btn { min-height: 44px; }
     .pdf-thumbs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
     .pdf-thumb { content-visibility: auto; contain-intrinsic-size: auto 150px; min-width: 0; }
     .pdf-thumb-box { position: relative; width: 100%; aspect-ratio: var(--pdf-ratio, 0.77); background: #f3efe0; border: 1px solid rgba(212,201,168,0.8); border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
@@ -2580,7 +2579,6 @@
     .pdf-work[hidden], #pdfParts[hidden] { display: none; }
     .pdf-work h3 { font-size: 16px; margin: 0 0 6px; }
     .pdf-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-    .pdf-toolbar .btn-secondary-sm, .pdf-save .btn-secondary-sm, .pdf-file-head .btn-secondary-sm, .pdf-row .btn-secondary-sm, .pdf-parts .btn-secondary-sm { min-height: 44px; }
     .btn-secondary-sm:disabled, .studio-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .pdf-thumbs { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
     .pdf-thumb.is-selected .pdf-thumb-box { outline: 3px solid #2c5f2d; outline-offset: -1px; }
@@ -2588,9 +2586,30 @@
     .pdf-thumb-src { display: block; text-align: center; font-size: 11.5px; color: rgba(26,46,28,0.72); overflow-wrap: anywhere; }
     .pdf-thumb-src[hidden] { display: none; }
     .pdf-thumb-bar { display: flex; justify-content: space-between; align-items: center; gap: 2px; margin-top: 4px; }
-    .pdf-sel { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; }
-    .pdf-sel input { width: 24px; height: 24px; margin: 0; }
-    .pdf-mv { min-width: 44px; min-height: 44px; padding: 0; }
+    /* Sizes follow the rest of the app: buttons are btn-secondary-sm (36 px), icon buttons are 32 px with a 14 px glyph; on touch widths every target grows to 44 px but the drawn button stays the same size */
+    .pdf-sel { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; cursor: pointer; }
+    .pdf-sel input { width: 18px; height: 18px; margin: 0; accent-color: #2c5f2d; }
+    .pdf-mv { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: #2c5f2d; background: transparent; border: 0; cursor: pointer; }
+    .pdf-mv::before { content: ''; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; box-sizing: border-box; border: 1px solid #2c5f2d; border-radius: 999px; background: #fff; transition: background 0.15s; }
+    .pdf-mv:hover:not(:disabled)::before { background: rgba(44,95,45,0.07); }
+    .pdf-mv svg { position: relative; width: 14px; height: 14px; }
+    .pdf-mv:disabled { opacity: 0.4; cursor: not-allowed; }
+    .pdf-mv:focus-visible, .pdf-thumb-open:focus-visible, .pdf-sel input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; border-radius: 8px; }
+    .pdf-thumb-open { display: block; width: 100%; padding: 0; margin: 0; background: none; border: 0; cursor: zoom-in; font: inherit; color: inherit; }
+    @media (max-width: 767px), (pointer: coarse) {
+      .pdf-sel, .pdf-mv { width: 44px; height: 44px; }
+      .pdf-toolbar .btn-secondary-sm, .pdf-save .btn-secondary-sm, .pdf-file-head .btn-secondary-sm, .pdf-row .btn-secondary-sm, .pdf-parts .btn-secondary-sm, .pdf-row .studio-btn, .pdf-drop .pdf-btn, .pdf-prev .btn-secondary-sm { min-height: 44px; }
+    }
+    /* page preview (a dialog over the page) */
+    .pdf-prev { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(26,46,28,0.55); }
+    .pdf-prev[hidden] { display: none; }
+    .pdf-prev-card { display: flex; flex-direction: column; gap: 10px; width: min(96vw, 940px); max-height: 96vh; padding: 12px 14px; background: #fff; border-radius: 14px; box-shadow: 0 14px 40px rgba(26,46,28,0.3); box-sizing: border-box; }
+    .pdf-prev-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .pdf-prev-head h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+    .pdf-prev-stage { flex: 1 1 auto; min-height: 120px; display: flex; align-items: center; justify-content: center; overflow: auto; background: #f3efe0; border-radius: 8px; }
+    .pdf-prev-stage canvas { max-width: 100%; max-height: 70vh; background: #fff; }
+    .pdf-prev-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pdf-prev-foot span { font-size: 13px; color: rgba(26,46,28,0.72); }
     .pdf-save { margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(212,201,168,0.6); }
     .pdf-split { margin: 14px 0 0; padding: 10px 12px; border: 1px solid rgba(212,201,168,0.6); border-radius: 12px; min-width: 0; }
     .pdf-split legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
@@ -3748,7 +3767,7 @@
               <p>Put pages in order, turn or delete them, split a PDF, or join PDFs and pictures into one.</p>
             </div>
           </div>
-          <div class="pdf-wrap">
+          <div class="pdf-wrap" id="pdfWrap">
             <p id="pdfPrivacy" class="pdf-privacy"><strong>Your files never leave this device.</strong> PDFs and pictures are opened and changed here, in your browser, and the new files are made here too. Nothing is uploaded, and nothing is sent to our server or to Google. The code that shows and saves PDFs is downloaded once from a public code host (jsDelivr); your files are not.</p>
             <div id="pdfDrop" class="pdf-drop">
               <p>Drag PDF files or pictures (JPEG, PNG) here, or</p>
@@ -3791,6 +3810,13 @@
               </div>
             </section>
           </div>
+        <div id="pdfPrev" class="pdf-prev" hidden>
+          <div class="pdf-prev-card" role="dialog" aria-modal="true" aria-labelledby="pdfPrevTitle">
+            <div class="pdf-prev-head"><h3 id="pdfPrevTitle">Page</h3><button type="button" id="pdfPrevClose" class="btn-secondary-sm">Close</button></div>
+            <div id="pdfPrevStage" class="pdf-prev-stage" aria-live="polite"></div>
+            <div class="pdf-prev-foot"><button type="button" id="pdfPrevBack" class="btn-secondary-sm">Previous page</button><span id="pdfPrevInfo"></span><button type="button" id="pdfPrevNext" class="btn-secondary-sm">Next page</button></div>
+          </div>
+        </div>
         </section>
 
         <!-- ============ VIEW: TUTOR ============ -->
@@ -21523,6 +21549,7 @@
       thumbW: 160, thumbH: 224,      // CSS px; the canvas is drawn at up to 2x
       liveMax: 60,                   // thumbnail canvases alive at once
       maxImagePx: 16777216,          // PDF.js skips pictures bigger than this many pixels instead of decoding them
+      previewMaxPx: 4000000,         // the large preview of one page never has more pixels than this (2000 x 2000)
       photoMaxPx: 50000000,          // a JPEG/PNG with more pixels than this is refused (it would not decode on a phone)
       photoMaxSide: 3508,            // pictures are saved in the PDF as JPEG, at most this many px on the long side (A4 at 300 dpi)
       undoMax: 50,
@@ -21641,6 +21668,7 @@
       // Leaving the page: stop drawing and free every thumbnail canvas (the opened files stay)
       suspend() {
         if (!this.wired || this.suspended) return;
+        this.closePreview();
         this.suspended = true;
         this.unobserve();
       },
@@ -21821,7 +21849,9 @@
         if (it.el) return it.el;
         const li = document.createElement('li');
         li.className = 'pdf-thumb'; li.dataset.item = it.id; li.draggable = true;
-        li.innerHTML = '<div class="pdf-thumb-box"></div><span class="pdf-thumb-n"></span><span class="pdf-thumb-src"></span><div class="pdf-thumb-bar"><label class="pdf-sel"><input type="checkbox" /></label><button type="button" class="btn-secondary-sm pdf-mv" data-d="-1">\u25C0</button><button type="button" class="btn-secondary-sm pdf-mv" data-d="1">\u25B6</button></div>';
+        const chev = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+        li.innerHTML = `<button type="button" class="pdf-thumb-open"><span class="pdf-thumb-box"></span></button><span class="pdf-thumb-n"></span><span class="pdf-thumb-src"></span><div class="pdf-thumb-bar"><label class="pdf-sel"><input type="checkbox" /></label><button type="button" class="pdf-mv" data-d="-1">${chev('M15 5l-7 7 7 7')}</button><button type="button" class="pdf-mv" data-d="1">${chev('M9 5l7 7-7 7')}</button></div>`;
+        li.querySelector('.pdf-thumb-open').addEventListener('click', () => this.openPreview(it));
         li.querySelector('input').addEventListener('change', (e) => { it.sel = e.target.checked; li.classList.toggle('is-selected', it.sel); this.renderBar(); });
         for (const b of li.querySelectorAll('.pdf-mv')) b.addEventListener('click', () => this.move(it, Number(b.dataset.d)));
         li.addEventListener('dragstart', (e) => { this.dragId = it.id; try { e.dataTransfer.setData('text/plain', it.id); e.dataTransfer.effectAllowed = 'move'; } catch { /* ignore */ } li.classList.add('is-dragging'); });
@@ -21850,6 +21880,7 @@
           src.textContent = many || it.rot ? `${many ? it.row.name : ''}${many && it.row.kind !== 'image' ? ` p.${it.page}` : ''}${it.rot ? `${many ? ' \u00B7 ' : ''}turned ${it.rot}\u00B0` : ''}` : '';
           src.hidden = !src.textContent;
           const nm = `page ${n} of ${this.items.length}${many ? `, ${it.row.name}` : ''}`;
+          li.querySelector('.pdf-thumb-open').setAttribute('aria-label', `Preview page ${n}`);
           const cb = li.querySelector('input'); cb.checked = it.sel; cb.setAttribute('aria-label', `Select ${nm}`);
           li.classList.toggle('is-selected', it.sel);
           const [b1, b2] = li.querySelectorAll('.pdf-mv');
@@ -22021,6 +22052,124 @@
           ctx.drawImage(img, -row.thumbW / 2, -row.thumbH / 2, row.thumbW, row.thumbH);
           return c;
         } finally { URL.revokeObjectURL(url); }
+      },
+
+      // ── preview: one page, larger, in a dialog. Drawn with PDF.js (or from the picture) at a size that fits the screen and the canvas limits; freed when closed ──
+      openPreview(it) {
+        const dlg = this.el('pdfPrev');
+        if (dlg.hidden) { this.prevOpener = it; this.el('pdfWrap').inert = true; dlg.hidden = false; this.wirePreview(); }
+        this.prevItem = it;
+        const n = this.items.indexOf(it) + 1, total = this.items.length;
+        this.el('pdfPrevTitle').textContent = `Page ${n} of ${total}`;
+        this.el('pdfPrevInfo').textContent = it.row.name + (it.rot ? ` \u00B7 turned ${it.rot}\u00B0` : '');
+        this.el('pdfPrevBack').disabled = n <= 1; this.el('pdfPrevNext').disabled = n >= total;
+        if (this.el('pdfPrevBack').disabled && document.activeElement === this.el('pdfPrevBack')) this.el('pdfPrevClose').focus();
+        if (this.el('pdfPrevNext').disabled && document.activeElement === this.el('pdfPrevNext')) this.el('pdfPrevClose').focus();
+        if (!dlg.contains(document.activeElement)) this.el('pdfPrevClose').focus();
+        this.drawPreview(it);
+      },
+      wirePreview() {
+        if (this.prevWired) return;
+        this.prevWired = true;
+        const dlg = this.el('pdfPrev');
+        document.body.appendChild(dlg); // a fixed overlay inside the animated page would be placed relative to that page, not to the screen
+        this.el('pdfPrevClose').addEventListener('click', () => this.closePreview());
+        this.el('pdfPrevBack').addEventListener('click', () => this.stepPreview(-1));
+        this.el('pdfPrevNext').addEventListener('click', () => this.stepPreview(1));
+        dlg.addEventListener('click', (e) => { if (e.target === dlg) this.closePreview(); });
+        dlg.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closePreview(); return; }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); this.stepPreview(-1); return; }
+          if (e.key === 'ArrowRight') { e.preventDefault(); this.stepPreview(1); return; }
+          if (e.key !== 'Tab') return;
+          const f = [...dlg.querySelectorAll('button:not(:disabled)')];
+          if (!f.length) return;
+          const first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !dlg.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && (document.activeElement === last || !dlg.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+        });
+      },
+      stepPreview(d) {
+        const i = this.items.indexOf(this.prevItem) + d;
+        if (i >= 0 && i < this.items.length) this.openPreview(this.items[i]);
+      },
+      closePreview() {
+        const dlg = this.el('pdfPrev');
+        if (!dlg || dlg.hidden) return;
+        this.prevToken = (this.prevToken || 0) + 1;
+        this.freePreview();
+        dlg.hidden = true;
+        this.el('pdfWrap').inert = false;
+        const back = this.prevItem && this.items.includes(this.prevItem) ? this.prevItem : this.prevOpener;
+        const target = back && back.el && back.el.querySelector('.pdf-thumb-open');
+        (target || this.el('pdfPick')).focus();
+        this.prevItem = null; this.prevOpener = null;
+      },
+      freePreview() {
+        if (this.prevTask) { try { this.prevTask.cancel(); } catch { /* done */ } this.prevTask = null; }
+        if (this.prevCanvas) { this.prevCanvas.width = 0; this.prevCanvas.height = 0; this.prevCanvas.remove(); this.prevCanvas = null; }
+        this.el('pdfPrevStage').textContent = '';
+      },
+      // The size of the large picture: fits the dialog, at most 2x pixels, at most previewMaxPx, and always inside the canvas limits
+      previewSize(vw, vh) {
+        const d = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+        const maxW = Math.max(160, Math.min(window.innerWidth - 56, 900)), maxH = Math.max(160, window.innerHeight * 0.7);
+        let k = Math.min(maxW / vw, maxH / vh) * d;
+        if (!(k > 0) || !Number.isFinite(k)) k = 0.5;
+        for (let i = 0; i < 12; i++) {
+          if (vw * k * vh * k <= PDFT_LIMITS.previewMaxPx) { const size = pdfCanvasSize(vw * k, vh * k); if (size) return { k, size }; }
+          k *= 0.85;
+        }
+        return null;
+      },
+      async drawPreview(it) {
+        const token = this.prevToken = (this.prevToken || 0) + 1;
+        this.freePreview();
+        const stage = this.el('pdfPrevStage');
+        stage.textContent = 'Drawing the page\u2026';
+        const gone = () => token !== this.prevToken || this.prevItem !== it;
+        let page = null;
+        try {
+          let canvas;
+          if (it.row.kind === 'image') {
+            const url = URL.createObjectURL(new Blob([it.row.jpeg], { type: 'image/jpeg' }));
+            try {
+              const img = new Image(); img.src = url; await img.decode();
+              if (gone()) return;
+              const turn = it.rot % 180 !== 0, vw = turn ? img.naturalHeight : img.naturalWidth, vh = turn ? img.naturalWidth : img.naturalHeight;
+              const p = this.previewSize(vw, vh);
+              if (!p) throw new Error('too big');
+              canvas = document.createElement('canvas'); canvas.width = p.size.w; canvas.height = p.size.h;
+              const ctx = canvas.getContext('2d');
+              ctx.translate(p.size.w / 2, p.size.h / 2); ctx.rotate(it.rot * Math.PI / 180);
+              const dw = turn ? p.size.h : p.size.w, dh = turn ? p.size.w : p.size.h;
+              ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+            } finally { URL.revokeObjectURL(url); }
+          } else {
+            page = await it.row.doc.getPage(it.page);
+            if (gone()) return;
+            const rotation = (page.rotate + it.rot) % 360;
+            const vp1 = page.getViewport({ scale: 1, rotation });
+            const p = this.previewSize(vp1.width, vp1.height);
+            if (!p) throw new Error('too big');
+            canvas = document.createElement('canvas'); canvas.width = p.size.w; canvas.height = p.size.h;
+            this.prevCanvas = canvas;
+            this.prevTask = page.render({ canvas, viewport: page.getViewport({ scale: p.size.w / vp1.width, rotation }) });
+            await this.prevTask.promise;
+            this.prevTask = null;
+          }
+          if (gone()) { canvas.width = 0; canvas.height = 0; return; }
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', `Page ${this.items.indexOf(it) + 1} of ${this.items.length}`);
+          this.prevCanvas = canvas;
+          stage.textContent = ''; stage.appendChild(canvas);
+        } catch (e) {
+          if (gone() || (e && e.name === 'RenderingCancelledException')) return;
+          this.freePreview();
+          stage.textContent = 'This page could not be drawn larger.';
+        } finally {
+          if (page) { try { page.cleanup(); } catch { /* gone */ } }
+        }
       },
 
       // ── saving: split, extract, merge. pdf-lib builds a new file from the pages in the list; the source files are not changed ──
