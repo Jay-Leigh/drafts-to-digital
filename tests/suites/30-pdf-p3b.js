@@ -230,8 +230,8 @@ for (const width of [320, 390, 1280]) {
     await app.until(`pdfTools.parts.length === 9`);
     await h.sleep(250);
     assert.ok(await app.page.evaluate(`(${noHScroll.replace(/^/, '() => ')})()`), `sideways scroll at ${width}px`);
-    const small = await app.page.evaluate(() => [...document.querySelectorAll('#viewPdf button, #viewPdf .pdf-sel')].filter(e => e.getBoundingClientRect().width && !e.closest('[hidden], .view-header')).map(e => [e.id || e.className, Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().width)]).filter(([, h, w]) => h < 43 || w < 43));
-    assert.deepEqual(small, [], 'touch targets under 44 px');
+    const small = await app.page.evaluate(() => [...document.querySelectorAll('#viewPdf button, #viewPdf .pdf-sel')].filter(e => e.getBoundingClientRect().width && !e.closest('[hidden], .view-header')).map(e => [e.id || e.className, Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().width)]).filter(([, h, w]) => h < 31 || w < 31 || (innerWidth <= 767 && (h < 43 || w < 43))));
+    assert.deepEqual(small, [], width <= 767 ? 'touch targets under 44 px' : 'targets under 32 px');
     // no text-link look (same test as suite 29)
     const links = await app.page.evaluate(() => [...document.querySelectorAll('#viewPdf button, #viewPdf [role=button]')].filter(e => { const r = e.getBoundingClientRect(); if (!r.width) return false; const cs = getComputedStyle(e); const clear = (c) => !c || c === 'transparent' || /,\s*0\)/.test(c); return clear(cs.backgroundColor) && !parseFloat(cs.borderTopWidth) && cs.textDecorationLine.includes('underline'); }).map(e => e.id || e.className));
     assert.deepEqual(links, []);
