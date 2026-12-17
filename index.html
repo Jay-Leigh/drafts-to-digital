@@ -19592,8 +19592,13 @@
     const AUDIO_ORIGIN = 'https://studenttools.jelliapps.com';
     const AUDIO_SR = 16000, AUDIO_KBPS = 32, AUDIO_SPF = 576, AUDIO_FRAME_BYTES = 144, AUDIO_FRAME_SEC = AUDIO_SPF / AUDIO_SR; // 36 ms, 144 bytes, 4,000 bytes a second
     const AUDIO_LEAD_FRAMES = 166; // 6 s of lead and of tail
-    const AUDIO_CHUNK_SEC = 1200, AUDIO_CUT_SEARCH_SEC = 20, AUDIO_MIN_LAST_SEC = 300, AUDIO_RMS_BLOCK = 1600; // 20 min pieces, cut within +-20 s, a last piece under 5 min merges back, 100 ms blocks
+    // THE chunk length (every piece, the part count, the confirm text and the budget follow this one constant; a test can override it with __sthAudioTest.chunkSec).
+    // 1200 (20 min) is the default. FALLBACK 600 (10 min): T-live on synthetic speech showed the model's timestamps running fast (about -21 s at 10 min, -77 s at 20 min).
+    // If a real 20 minute recording shows more than 10 s of drift against the audio (runbook step 24.6), change ONLY this number to 600. The server accepts both (cap 1,872 s). privacy.html and terms.html say "parts of about 20 minutes": change those words in the same PR.
+    const AUDIO_CHUNK_SEC = 1200;
+    const AUDIO_CUT_SEARCH_SEC = 20, AUDIO_MIN_LAST_SEC = 300, AUDIO_RMS_BLOCK = 1600; // cut within +-20 s, a last piece under 5 min merges back, 100 ms blocks
     const AUDIO_MAX_CHUNK_FRAMES = 52000;
+    const AUDIO_APPROX_SEC = 600; // parts longer than this: the viewer times are labelled approximate (tooltip)
     const AUDIO_MAX_SEC = 10800, AUDIO_DAY_SEC = 14400;
     // Longest recording per detected format in minutes. Easy to lower per format (or per browser) once phone reports are in: { ios: { ogg: 60 } } applies on iPhone and iPad.
     const AUDIO_FORMAT_MAX_MIN = { mp3: 180, wav: 180, m4a: 180, aac: 180, ogg: 180, flac: 180 };
@@ -19634,9 +19639,11 @@
     const audioClean = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
     // Pure. Units the run is expected to use (design 7.2): audio tokens at the model's weight plus the answer at the output weight, with a 15% margin
+    // Measured (T-live, 17 Dec 2026, synthetic English): audio bills 25 tokens a second, the answer is about 11 tokens a second of audio. 14 for the languages not measured yet (a guess).
+    const AUDIO_TOK_PER_SEC = 25, AUDIO_OUT_PER_SEC = 11, AUDIO_OUT_PER_SEC_LONG = 14;
     function audioEstimate(sec, lang, weight = 1) {
-      const outPerSec = AUDIO_LONG_OUT_LANGS.includes(lang) ? 14 : 8;
-      return Math.round(1.15 * (32 * sec * weight + 8.33 * sec * outPerSec));
+      const outPerSec = AUDIO_LONG_OUT_LANGS.includes(lang) ? AUDIO_OUT_PER_SEC_LONG : AUDIO_OUT_PER_SEC;
+      return Math.round(1.15 * (AUDIO_TOK_PER_SEC * sec * weight + 8.33 * sec * outPerSec));
     }
 
     // Pure. The quietest 100 ms block within +-search of the nominal end, after `prevSec`; null when the timeline does not reach that far yet. -> { frame, block, db }
@@ -20911,11 +20918,13 @@
         ol.textContent = '';
         if (!rec || !this.tx) return;
         const names = this.names(rec);
+        // T-live: the model's times run fast in long parts (about 21 s at 10 min). A recording cut into parts longer than 10 minutes gets a tooltip on each time saying so
+        const approx = (rec.spans || []).some(sp => (sp.b - sp.a) * AUDIO_FRAME_SEC > audioCfg('approxSec', AUDIO_APPROX_SEC));
         for (const x of this.tx.segs) {
           const sp = this.tx.speakers[x[2]], who = (sp && names[sp.id]) || `Speaker ${sp ? sp.id : 'A'}`, text = String(x[3]);
           if (q && !text.toLowerCase().includes(q) && !who.toLowerCase().includes(q)) continue;
           const li = document.createElement('li'), b = document.createElement('button'), w = document.createElement('strong'), span = document.createElement('span');
-          b.type = 'button'; b.className = 'aud-time'; b.dataset.ms = String(x[0]); b.textContent = audioHms(x[0] / 1000); b.setAttribute('aria-label', `Play from ${audioHms(x[0] / 1000)}`);
+          b.type = 'button'; b.className = 'aud-time'; b.dataset.ms = String(x[0]); b.textContent = audioHms(x[0] / 1000); b.setAttribute('aria-label', `Play from ${audioHms(x[0] / 1000)}`); if (approx) b.title = 'Approximate time: it can be off by several seconds in long parts';
           w.textContent = `${who}: `;
           if (q) { let at = 0; const low = text.toLowerCase(); for (let i = low.indexOf(q); i >= 0; i = low.indexOf(q, at)) { span.append(text.slice(at, i)); const m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length); span.appendChild(m); at = i + q.length; } span.append(text.slice(at)); } else span.textContent = text;
           li.append(b, ' ', w, span); ol.appendChild(li);

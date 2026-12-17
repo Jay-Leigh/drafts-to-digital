@@ -9,6 +9,10 @@ const AUDIO_UNDER_SLACK_SEC = 1.5;
 const AUDIO_OVER_SLACK_SEC = 30;
 const AUDIO_TOKENS_PER_SEC = 32;
 const AUDIO_MAX_OUT_CAP = 24000;
+const AUDIO_MAX_OUT_FLOOR = 2000; // a short clip or tail still gets room for its JSON (a 21 s clip needed 321 tokens at 15/s and was cut at 336)
+// Measured audio tokens per second (T-live, 17 Dec 2026: 25.0/s). AUDIO_TOKENS_PER_SEC (32) stays the conservative reserve R; the alarm only fires outside this band.
+const AUDIO_TOKENS_SEC_BAND = [18, 36];
+const AUDIO_TOKENS_PER_SEC_MEASURED = 25; // the floor of the settle charge (a missing or low usage detail is never charged below the measured rate)
 const AUDIO_THINK_ALLOWANCE = 1024;
 const AUDIO_RESERVE_SLACK = 1500;
 const AUDIO_WEIGHT_OUT = 8.33;
@@ -38,7 +42,7 @@ function audioWeights(model, cfgWeight) {
   return { wa, wo: hit ? AUDIO_WEIGHT_OUT : AUDIO_WEIGHT_OUT_UNKNOWN, known: !!hit };
 }
 
-function audioMaxOut(sec) { return Math.min(AUDIO_MAX_OUT_CAP, 16 * sec); }
+function audioMaxOut(sec) { return Math.min(AUDIO_MAX_OUT_CAP, Math.max(AUDIO_MAX_OUT_FLOOR, 16 * sec)); }
 
 // The reservation of one call, for the pinned model (the model can only be checked after the call).
 function audioReserve(sec, cfgWeight) {
@@ -133,4 +137,4 @@ function audioStoreCall(job, state, err, result, A, sidRefund, now) {
   };
 }
 
-if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { AUDIO_FRAME_BYTES, AUDIO_FRAME_SEC, AUDIO_MIN_FRAMES, AUDIO_MAX_FRAMES, AUDIO_MAX_SEC, AUDIO_PINNED_MODEL, AUDIO_TOKENS_PER_SEC, audioInt, audioWeights, audioMaxOut, audioReserve, audioUnits, audioWalk, audioSecondsOk, audioHasLoop, audioDay, audioStoreCall });
+if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { AUDIO_FRAME_BYTES, AUDIO_FRAME_SEC, AUDIO_MIN_FRAMES, AUDIO_MAX_FRAMES, AUDIO_MAX_SEC, AUDIO_PINNED_MODEL, AUDIO_TOKENS_PER_SEC, AUDIO_TOKENS_SEC_BAND, AUDIO_TOKENS_PER_SEC_MEASURED, AUDIO_MAX_OUT_FLOOR, audioInt, audioWeights, audioMaxOut, audioReserve, audioUnits, audioWalk, audioSecondsOk, audioHasLoop, audioDay, audioStoreCall });

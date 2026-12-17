@@ -28,7 +28,9 @@ const refused = (r, reason) => r.ok === false && r.error.code === 'STH-AUD-413' 
   t(lib.audioWeights('gemini-3.5-flash-lite-001').wa === 1 && lib.audioWeights('gemini-3.1-flash-lite').wa === 1.67 && lib.audioWeights('gemini-3-flash-preview-x').wa === 3.34 && lib.audioWeights('gemini-3-flash-preview').wo === 8.33, 'weights by prefix');
   t(lib.audioWeights('gemini-9').wa === 3.34 && lib.audioWeights('gemini-9').wo === 10 && lib.audioWeights('gemini-9').known === false && lib.audioWeights(undefined).known === false, 'unknown model: 3.34 / 10, not known');
   t(lib.audioWeights('gemini-3.5-flash-lite', 2.5).wa === 2.5 && lib.audioWeights('gemini-3.5-flash-lite', 0.2).wa === 1 && lib.audioWeights('gemini-3.5-flash-lite', 'x').wa === 1, 'cfg weight raises, never lowers, junk ignored');
-  t(lib.audioMaxOut(1872) === 24000 && lib.audioMaxOut(600) === 9600, 'maxOut = min(24000, 16 sec)');
+  t(lib.audioMaxOut(1872) === 24000 && lib.audioMaxOut(600) === 9600, 'maxOut = min(24000, max(2000, 16 sec))');
+  t(lib.audioMaxOut(21) === 2000 && lib.audioMaxOut(125) === 2000 && lib.audioMaxOut(126) === 2016 && lib.audioMaxOut(1) === 2000 && lib.audioMaxOut(1500) === 24000 && lib.audioMaxOut(1501) === 24000, 'maxOut floor 2,000 (short clips and tails), cap 24,000');
+  t(lib.audioReserve(21) === Math.ceil(32 * 21 + 8.33 * (2000 + 1024)) + 1500 && lib.audioReserve(1200) === Math.ceil(32 * 1200 + 8.33 * (19200 + 1024)) + 1500, 'R uses the floored maxOut (shorter than 125 s), unchanged above');
   const use = { promptTokenCount: 38500, promptTokensDetails: [{ modality: 'TEXT', tokenCount: 100 }, { modality: 'AUDIO', tokenCount: 38400 }], candidatesTokenCount: 5000, thoughtsTokenCount: 200 };
   const M = 'gemini-3.5-flash-lite';
   t(lib.audioUnits({ outcome: 'ok', sec: 1200, model: M, usage: use }) === Math.ceil(38400 + 100 + 8.33 * 5200), 'success: audio x w_a + other + w_o x (out + thought)');
@@ -150,10 +152,15 @@ const refused = (r, reason) => r.ok === false && r.error.code === 'STH-AUD-413' 
   r = await parse(answer({ ...good, segments: Array.from({ length: 1500 }, (_, i) => seg(i, i + 1, ('w' + i + ' ').repeat(2).trim() + 'é'.repeat(1990))) }));
   t(r.ok === false && r.error.reason === 'too_big', 'result over 512 KB: too_big', r.error);
   r = await parse(answer(good, 'STOP', { promptTokenCount: 76900, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: 76800 }], candidatesTokenCount: 10 }));
-  t(r.ok && r.alarms.includes('tokens_mismatch') && r.result.usage.audioTok === 76800, 'audio tokens 2x the walked duration: alarm, metered at the larger', r);
+  t(r.ok && r.alarms.includes('tokens_mismatch') && r.result.usage.audioTok === 76800, 'audio tokens 2x the walked duration (64/s): alarm, metered at the larger', r);
   r = await parse(answer(good, 'STOP', { promptTokenCount: 20000, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: 20000 }], candidatesTokenCount: 10 }));
-  t(r.ok && r.alarms.includes('tokens_mismatch') && r.result.usage.audioTok === 38400 && r.result.usage.units >= 38400, 'audio tokens far below: alarm, metered at 32 x dur', r);
+  t(r.ok && r.alarms.includes('tokens_mismatch') && r.result.usage.audioTok === 30000 && r.result.usage.units >= 30000, 'audio tokens far below (16.7/s): alarm, metered at the measured floor 25 x dur', r);
   r = await parse(answer(good, 'STOP', { promptTokenCount: 38500, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: 38400 * 1.04 }], candidatesTokenCount: 10 })); t(r.ok && !r.alarms.includes('tokens_mismatch'), '4% off: no alarm', r);
+  for (const [rate, alarm] of [[25, false], [18, false], [36, false], [17.9, true], [36.1, true], [32, false]]) {
+    r = await parse(answer(good, 'STOP', { promptTokenCount: 1200 * rate + 100, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: Math.round(1200 * rate) }], candidatesTokenCount: 10 }));
+    t(r.ok && r.alarms.includes('tokens_mismatch') === alarm, `${rate} audio tokens/s: ${alarm ? 'alarm' : 'no alarm'} (band 18..36)`, r.alarms);
+  }
+  r = await parse(answer(good, 'STOP', { promptTokenCount: 30100, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: 30000 }], candidatesTokenCount: 10 })); t(r.ok && r.result.usage.audioTok === 30000, '25/s real call: metered at 30,000 audio tokens (the measured rate)', r);
   { const b = answer(good); b.modelVersion = 'models/gemini-3.5-flash-lite'; r = await parse(b); t(r.ok && r.alarms.length === 0 && r.result.usage.model === 'gemini-3.5-flash-lite', 'M5: a leading models/ is stripped before the weight lookup and the pin check: no alarm', r); }
   { const b = answer(good); b.modelVersion = 'models/gemini-9-pro'; r = await parse(b); t(r.ok && r.alarms.includes('model_unknown') && r.alarms.includes('model_changed'), 'M5: models/ plus an unknown model still alarms', r); }
   { const b = answer(good); b.modelVersion = 'gemini-9-pro'; r = await parse(b); t(r.ok && r.alarms.includes('model_unknown') && r.alarms.includes('model_changed') && r.result.usage.units > 38400 * 3, 'unknown model: alarms, 3.34 / 10 weights', r); }
