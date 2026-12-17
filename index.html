@@ -6648,11 +6648,14 @@
       // The claim body of a job (the nonce is the device's proof that the lease is its own)
       claimBody(r) { return { v: 1, op: 'claim', jobs: [{ id: r.id, key: r.key, nonce: r.nonce }] }; },
 
+      // Audio answers are never claimed (the v9 server answers `claim` for audio_transcribe with STH-JOB-404 in every state): they are fetched with `result` and acknowledged by the device that started the job
+      usesClaim(r) { return serverHas(8) && !(r && r.mode === AUDIO_MODE); },
+
       async claimApply(id) {
         let cur = this.recs.get(id);
         if (!cur || cur.state !== 'succeeded') return;
         const foreign = !!cur.foreign;
-        const claim = serverHas(8) && Date.now() >= this.claimOffUntil;
+        const claim = this.usesClaim(cur) && Date.now() >= this.claimOffUntil;
         // a record that is not ours never uses the old `result` op (without the claim two devices would both apply it)
         if (foreign && !claim) { cur.nextPollAt = Date.now() + 10 * 60 * 1000; return; }
         // and never without a Drive token: a result applied here that cannot be synced would be stranded (the device that started it keeps the right to collect)
