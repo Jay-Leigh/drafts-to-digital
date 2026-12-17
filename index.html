@@ -2576,6 +2576,32 @@
     .pdf-thumb-box canvas { max-width: 100%; max-height: 100%; background: white; }
     .pdf-thumb-n { display: block; margin-top: 3px; text-align: center; font-size: 12px; color: rgba(26,46,28,0.72); }
     .pdf-btn:focus-visible, .pdf-pass input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    .pdf-work { background: white; border: 1px solid rgba(212,201,168,0.6); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+    .pdf-work[hidden], #pdfParts[hidden] { display: none; }
+    .pdf-work h3 { font-size: 16px; margin: 0 0 6px; }
+    .pdf-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+    .pdf-toolbar .btn-secondary-sm, .pdf-save .btn-secondary-sm, .pdf-file-head .btn-secondary-sm, .pdf-row .btn-secondary-sm, .pdf-parts .btn-secondary-sm { min-height: 44px; }
+    .btn-secondary-sm:disabled, .studio-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pdf-thumbs { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+    .pdf-thumb.is-selected .pdf-thumb-box { outline: 3px solid #2c5f2d; outline-offset: -1px; }
+    .pdf-thumb.is-dragging { opacity: 0.5; }
+    .pdf-thumb-src { display: block; text-align: center; font-size: 11.5px; color: rgba(26,46,28,0.72); overflow-wrap: anywhere; }
+    .pdf-thumb-src[hidden] { display: none; }
+    .pdf-thumb-bar { display: flex; justify-content: space-between; align-items: center; gap: 2px; margin-top: 4px; }
+    .pdf-sel { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; }
+    .pdf-sel input { width: 24px; height: 24px; margin: 0; }
+    .pdf-mv { min-width: 44px; min-height: 44px; padding: 0; }
+    .pdf-save { margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(212,201,168,0.6); }
+    .pdf-split { margin: 14px 0 0; padding: 10px 12px; border: 1px solid rgba(212,201,168,0.6); border-radius: 12px; min-width: 0; }
+    .pdf-split legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
+    .pdf-radio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+    .pdf-radio input[type=radio] { width: 22px; height: 22px; margin: 0; }
+    .pdf-radio input[type=number], .pdf-radio input[type=text] { font: inherit; padding: 8px; min-height: 44px; border: 1px solid rgba(212,201,168,0.9); border-radius: 10px; box-sizing: border-box; }
+    .pdf-radio input[type=number] { width: 80px; }
+    .pdf-radio input[type=text] { flex: 1 1 140px; min-width: 0; }
+    .pdf-parts { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+    .pdf-parts li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 13.5px; overflow-wrap: anywhere; }
+    .pdf-parts li span { min-width: 0; flex: 1 1 160px; }
   </style>
 
   <style id="ux-refresh">
@@ -3719,19 +3745,51 @@
             </div>
             <div class="view-title-block">
               <h2>PDF tools</h2>
-              <p>Open PDF files and look at their pages.</p>
+              <p>Put pages in order, turn or delete them, split a PDF, or join PDFs and pictures into one.</p>
             </div>
           </div>
           <div class="pdf-wrap">
-            <p id="pdfPrivacy" class="pdf-privacy"><strong>Your files never leave this device.</strong> PDFs are opened here, in your browser. Nothing is uploaded, and nothing is sent to our server or to Google. The code that shows PDFs is downloaded once from a public code host (jsDelivr); your files are not.</p>
+            <p id="pdfPrivacy" class="pdf-privacy"><strong>Your files never leave this device.</strong> PDFs and pictures are opened and changed here, in your browser, and the new files are made here too. Nothing is uploaded, and nothing is sent to our server or to Google. The code that shows and saves PDFs is downloaded once from a public code host (jsDelivr); your files are not.</p>
             <div id="pdfDrop" class="pdf-drop">
-              <p>Drag PDF files here, or</p>
-              <button type="button" id="pdfPick" class="studio-btn primary pdf-btn">Choose PDF files</button>
-              <input id="pdfFile" type="file" accept="application/pdf,.pdf" multiple hidden />
+              <p>Drag PDF files or pictures (JPEG, PNG) here, or</p>
+              <button type="button" id="pdfPick" class="studio-btn primary pdf-btn">Choose files</button>
+              <input id="pdfFile" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden />
               <p id="pdfLimits" class="pdf-hint"></p>
             </div>
             <p id="pdfMsg" class="pdf-msg" role="status" aria-live="polite" hidden></p>
-            <ul id="pdfFiles" class="pdf-files" aria-label="Your PDF files"></ul>
+            <ul id="pdfFiles" class="pdf-files" aria-label="Your files"></ul>
+            <section id="pdfWork" class="pdf-work" aria-labelledby="pdfWorkTitle" hidden>
+              <h3 id="pdfWorkTitle">Pages</h3>
+              <p id="pdfWorkInfo" class="pdf-hint" aria-live="polite"></p>
+              <div class="pdf-toolbar" role="group" aria-label="Page actions">
+                <button type="button" id="pdfSelAll" class="btn-secondary-sm pdf-btn">Select all</button>
+                <button type="button" id="pdfSelNone" class="btn-secondary-sm pdf-btn">Select none</button>
+                <button type="button" id="pdfRotL" class="btn-secondary-sm pdf-btn">Turn left</button>
+                <button type="button" id="pdfRotR" class="btn-secondary-sm pdf-btn">Turn right</button>
+                <button type="button" id="pdfDel" class="btn-secondary-sm is-danger pdf-btn">Delete selected</button>
+                <button type="button" id="pdfUndo" class="btn-secondary-sm pdf-btn">Undo</button>
+              </div>
+              <p class="pdf-hint">Tick pages to turn or delete them. Move a page with its arrow buttons, or drag it on a computer. Pages from all the files below are in this one list, in the order the new PDF will have.</p>
+              <ol id="pdfPages" class="pdf-thumbs" aria-label="Pages of the new PDF"></ol>
+              <div class="pdf-save">
+                <h3>Save</h3>
+                <div class="pdf-row">
+                  <button type="button" id="pdfSaveAll" class="studio-btn primary pdf-btn">Download all pages as one PDF</button>
+                  <button type="button" id="pdfSaveSel" class="btn-secondary-sm pdf-btn">Download selected pages only</button>
+                </div>
+                <fieldset class="pdf-split">
+                  <legend>Split into several PDFs</legend>
+                  <label class="pdf-radio"><input type="radio" name="pdfSplitMode" id="pdfSplitModeN" checked /> Every <input type="number" id="pdfSplitN" min="1" step="1" value="1" inputmode="numeric" aria-label="Number of pages in each file" /> pages</label>
+                  <label class="pdf-radio"><input type="radio" name="pdfSplitMode" id="pdfSplitModeR" /> At these pages <input type="text" id="pdfSplitR" placeholder="1-3, 4-6, 7" aria-label="Page ranges, for example 1-3, 4-6, 7" autocomplete="off" /></label>
+                  <div class="pdf-row"><button type="button" id="pdfSplitGo" class="btn-secondary-sm pdf-btn">Split</button></div>
+                </fieldset>
+                <div id="pdfParts" hidden>
+                  <ul id="pdfPartsList" class="pdf-parts" aria-label="Files made by the split"></ul>
+                  <div class="pdf-row"><button type="button" id="pdfPartsAll" class="btn-secondary-sm pdf-btn">Download all</button></div>
+                </div>
+                <p id="pdfOutMsg" class="pdf-msg" role="status" aria-live="polite" hidden></p>
+              </div>
+            </section>
           </div>
         </section>
 
@@ -21436,15 +21494,17 @@
 
     // A startup problem after sign-in is never a wrong code
     // ═══════════════════════════════════════════════════════════
-    // ─── PDF TOOLS (#pdf), PR-1: open, check and look at PDFs. Runs ONLY on this device: no n8n call, no upload, nothing stored (no storage key, no Drive). ───
-    // PDF.js 6.5.438, the "legacy" build (the modern one needs browser features only the newest Safari has; see docs/pdf-p3a-notes.md), is fetched from jsDelivr with an
-    // SRI check, turned into blob: URLs and run in a module worker. Only the library is ever requested from the network; file bytes go to the worker on this device.
+    // ─── PDF TOOLS (#pdf): open PDFs and pictures, put the pages in order, rotate, delete, extract, split, merge, undo, download. Runs ONLY on this device: no n8n call, no upload, nothing stored (no storage key, no Drive). ───
+    // PR-1 shows pages: PDF.js 6.5.438, the "legacy" build (the modern one needs browser features only the newest Safari has; see docs/pdf-p3a-notes.md), is fetched from jsDelivr with an
+    // SRI check, turned into blob: URLs and run in a module worker. PR-2 writes the result with @cantoo/pdf-lib 2.11.1 (jsDelivr, SRI), run inside a function scope so it never replaces
+    // the page's own `PDFLib` (pdf-lib 1.17.1, used by the OCR code). Only the two libraries are ever requested from the network; file bytes stay on this device.
     // The numbers below are first guesses until they are measured on a mid-range Android phone and an iPhone.
     // ═══════════════════════════════════════════════════════════
     const PDFT_VERSION = '6.5.438';
     const PDFT_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFT_VERSION}/legacy/build/`;
     const PDFT_LIB = { url: `${PDFT_BASE}pdf.min.mjs`, sri: 'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe' };
     const PDFT_WORKER = { url: `${PDFT_BASE}pdf.worker.min.mjs`, sri: 'sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+' };
+    const PDFT_WRITER = { url: 'https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js', sri: 'sha384-BcRbGROz3cx4LSKcOw2L5YxAxiJPWIEmXRMrYbXu87aSiU5uMQ4qB9v8FEjrBhhq' };
     const PDFT_LIMITS = {
       softBytes: 50 * 1048576,       // a warning: slow, may fail on a phone
       hardBytes: 150 * 1048576,      // not opened: the whole file has to fit in the browser's memory
@@ -21454,6 +21514,9 @@
       thumbW: 160, thumbH: 224,      // CSS px; the canvas is drawn at up to 2x
       liveMax: 60,                   // thumbnail canvases alive at once
       maxImagePx: 16777216,          // PDF.js skips pictures bigger than this many pixels instead of decoding them
+      photoMaxPx: 50000000,          // a JPEG/PNG with more pixels than this is refused (it would not decode on a phone)
+      photoMaxSide: 3508,            // pictures are saved in the PDF as JPEG, at most this many px on the long side (A4 at 300 dpi)
+      undoMax: 50,
     };
     // The size a canvas of w x h px may have, or null when it would be beyond the canvas limit (never allocate then)
     function pdfCanvasSize(w, h) {
@@ -21468,10 +21531,35 @@
       if (!(scale > 0) || !Number.isFinite(scale)) scale = 0.1;
       return { scale, size: pdfCanvasSize(vw * scale, vh * scale) };
     }
+    // "1-3, 5, 7-9" -> [[1,2,3],[5],[7,8,9]] (positions in the page list, 1-based), or { error }
+    function pdfParseRanges(text, total) {
+      const parts = String(text || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+      if (!parts.length) return { error: 'Type the page numbers to split at, for example 1-3, 4-6, 7.' };
+      const out = [];
+      for (const p of parts) {
+        const m = /^(\d{1,6})\s*(?:[-\u2013]\s*(\d{1,6}))?$/.exec(p);
+        if (!m) return { error: `"${p}" is not a page or a range. Use numbers like 1-3, 5, 7-9.` };
+        const a = Number(m[1]), b = m[2] === undefined ? a : Number(m[2]);
+        if (a < 1 || b < a) return { error: `"${p}" is not a valid range (the first page must come first, and pages start at 1).` };
+        if (b > total) return { error: `Page ${b} does not exist: this list has ${total} ${total === 1 ? 'page' : 'pages'}.` };
+        out.push(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+      }
+      return { parts: out };
+    }
+    // every n pages -> [[1..n],[n+1..2n],...], or { error }
+    function pdfEveryN(n, total) {
+      n = Number(n);
+      if (!Number.isInteger(n) || n < 1) return { error: 'Type a whole number of pages, 1 or more.' };
+      const out = [];
+      for (let s = 1; s <= total; s += n) out.push(Array.from({ length: Math.min(n, total - s + 1) }, (_, i) => s + i));
+      return { parts: out };
+    }
+    const pdfSafeName = (s) => String(s || 'file').replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().slice(0, 80) || 'file';
     const PDFT_POLYFILL = 'if(!Promise.withResolvers){Promise.withResolvers=function(){let resolve,reject;const promise=new this((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}}}\n';
 
     const pdfTools = {
-      wired: false, files: [], seq: 0, lib: null, libP: null, worker: null, queue: [], busy: 0, live: 0, adding: Promise.resolve(), suspended: false,
+      wired: false, files: [], seq: 0, lib: null, libP: null, writerP: null, worker: null, queue: [], busy: 0, live: 0, adding: Promise.resolve(), suspended: false,
+      items: [], itemSeq: 0, undo: [], observer: null, working: false, parts: [], dragId: null,
       stats: { rendered: 0, freed: 0, peakLive: 0 },
       el: (id) => document.getElementById(id),
       supported() {
@@ -21483,7 +21571,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.arrayBuffer();
       },
-      // Loads the library once: SRI-checked bytes -> blob: URL -> import(); the worker is a blob: module worker (a cross-origin worker is not allowed)
+      // Loads PDF.js once: SRI-checked bytes -> blob: URL -> import(); the worker is a blob: module worker (a cross-origin worker is not allowed)
       loadLib() {
         if (this.libP) return this.libP;
         this.libP = (async () => {
@@ -21500,6 +21588,18 @@
         })().catch((e) => { this.libP = null; throw e && e.pdfCode ? e : Object.assign(new Error(String(e && e.message || e)), { pdfCode: 'lib' }); });
         return this.libP;
       },
+      // The writer library (only when something is saved). Run as a CommonJS module in a function scope: it never touches window.PDFLib.
+      loadWriter() {
+        if (this.writerP) return this.writerP;
+        this.writerP = (async () => {
+          const code = new TextDecoder().decode(await this.fetchVerified(PDFT_WRITER));
+          const m = { exports: {} };
+          new Function('module', 'exports', code)(m, m.exports);
+          if (!m.exports || !m.exports.PDFDocument) throw new Error('writer library did not start');
+          return m.exports;
+        })().catch((e) => { this.writerP = null; throw Object.assign(new Error(String(e && e.message || e)), { pdfCode: 'lib' }); });
+        return this.writerP;
+      },
       wire() {
         if (this.wired) return;
         this.wired = true;
@@ -21513,16 +21613,35 @@
         view.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
         view.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) drop.classList.remove('is-over'); });
         view.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; drop.classList.remove('is-over'); this.add(Array.from(e.dataTransfer.files || [])); });
+        const on = (id, fn) => this.el(id).addEventListener('click', fn);
+        on('pdfSelAll', () => this.selectAll(true));
+        on('pdfSelNone', () => this.selectAll(false));
+        on('pdfRotL', () => this.rotate(-90));
+        on('pdfRotR', () => this.rotate(90));
+        on('pdfDel', () => this.removeSelected());
+        on('pdfUndo', () => this.undoLast());
+        on('pdfSaveAll', () => this.saveOne(this.items, this.defaultName(false)));
+        on('pdfSaveSel', () => this.saveOne(this.items.filter(i => i.sel), `${this.baseName()}-selected`));
+        on('pdfSplitGo', () => this.split());
+        on('pdfPartsAll', () => this.downloadAllParts());
+        this.el('pdfSplitN').addEventListener('input', () => { this.el('pdfSplitModeN').checked = true; });
+        this.el('pdfSplitR').addEventListener('input', () => { this.el('pdfSplitModeR').checked = true; });
+        this.renderWork();
       },
-      show() { this.wire(); this.suspended = false; for (const f of this.files) this.observe(f); },
+      show() { this.wire(); this.suspended = false; this.observe(); },
       // Leaving the page: stop drawing and free every thumbnail canvas (the opened files stay)
       suspend() {
         if (!this.wired || this.suspended) return;
         this.suspended = true;
-        for (const f of this.files) this.unobserve(f);
+        this.unobserve();
       },
       say(text) { const m = this.el('pdfMsg'); m.textContent = text; m.hidden = !text; },
-      isPdf(file) { return file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''); },
+      kindOf(file) {
+        const n = file.name || '', t = file.type || '';
+        if (t === 'application/pdf' || /\.pdf$/i.test(n)) return 'pdf';
+        if (t === 'image/jpeg' || t === 'image/png' || /\.(jpe?g|png)$/i.test(n)) return 'image';
+        return '';
+      },
       totalBytes() { return this.files.filter(f => f.status !== 'error').reduce((n, f) => n + f.size, 0); },
       add(list) {
         this.wire();
@@ -21534,10 +21653,10 @@
       },
       // Checks that need no bytes: type, empty, hard limit, total. The row exists either way so the person sees what happened to each file.
       newRow(file) {
-        const row = { id: `pdf${++this.seq}`, file, name: file.name || 'file', size: file.size || 0, status: 'queued', doc: null, task: null, pages: 0, thumbs: [], observer: null, note: '', noteKind: '', pass: null };
+        const row = { id: `pdf${++this.seq}`, file, name: file.name || 'file', size: file.size || 0, kind: this.kindOf(file), status: 'queued', doc: null, task: null, pages: 0, note: '', noteKind: '', pass: null, pw: '' };
         const L = PDFT_LIMITS;
         let err = '';
-        if (!this.isPdf(file)) err = `${row.name} is not a PDF file. Only PDF files can be opened here.`;
+        if (!row.kind) err = /\.(heic|heif)$/i.test(row.name) ? `${row.name} is a HEIC picture, which cannot be used here. Save or share it as JPEG first (iPhone: Settings, Camera, Formats, Most Compatible).` : `${row.name} is not a PDF file or a JPEG or PNG picture, so it cannot be opened here.`;
         else if (!row.size) err = `${row.name} is empty (0 bytes).`;
         else if (row.size > L.hardBytes) err = `${row.name} is ${formatSize(row.size)}. Files over ${Math.round(L.hardBytes / 1048576)} MB are not opened here, because the whole file has to fit in your browser's memory.`;
         else if (this.totalBytes() + row.size > L.totalBytes) err = `${row.name} was not opened: with the files already open it would be over ${Math.round(L.totalBytes / 1048576)} MB together. Remove a file first.`;
@@ -21551,6 +21670,7 @@
         const n = e && e.name;
         if (e && e.pdfCode === 'old') return 'This browser is too old to open PDFs here (it needs Safari or iOS 16.4, Chrome 100 or Firefox 100 or newer). Update it, or use another browser.';
         if (e && e.pdfCode === 'lib') return 'The PDF viewer code could not be loaded. Check your internet connection and try again. Your file was not sent anywhere.';
+        if (e && e.pdfCode === 'photo') return e.message;
         if (n === 'InvalidPDFException' || n === 'FormatError') return 'This file is damaged, or it is not a real PDF, so it cannot be opened.';
         if (n === 'MissingPDFException') return 'This file could not be read. It may have been moved or deleted.';
         return 'This file could not be opened. It may be damaged or use a feature that is not supported here.';
@@ -21558,24 +21678,12 @@
       async open(row) {
         row.status = 'loading'; this.renderCard(row);
         try {
-          const lib = await this.loadLib();
+          if (row.kind === 'image') await this.openImage(row);
+          else await this.openPdf(row);
           if (!this.files.includes(row)) return;
-          const bytes = new Uint8Array(await row.file.arrayBuffer());
-          if (!this.files.includes(row)) return;
-          const task = lib.getDocument({ data: bytes, worker: this.worker, enableXfa: true, isEvalSupported: false, maxImageSize: PDFT_LIMITS.maxImagePx, canvasMaxAreaInBytes: PDFT_LIMITS.canvasMaxPx * 4, verbosity: 0 });
-          row.task = task;
-          task.onPassword = (update, reason) => this.askPassword(row, update, reason === lib.PasswordResponses.INCORRECT_PASSWORD);
-          const doc = await task.promise;
-          if (!this.files.includes(row)) { task.destroy(); return; }
-          if (doc.isPureXfa) { throw Object.assign(new Error('xfa'), { name: 'XfaUnsupported' }); }
-          row.doc = doc; row.pages = doc.numPages; row.pass = null;
-          const first = await doc.getPage(1);
-          const vp = first.getViewport({ scale: 1 });
-          row.ratio = vp.width / vp.height;
-          first.cleanup();
-          row.status = 'ready';
+          row.status = 'ready'; row.pass = null;
           this.renderCard(row);
-          this.observe(row);
+          this.addItems(row);
         } catch (e) {
           if (!this.files.includes(row)) return;
           row.status = 'error'; row.pass = null;
@@ -21586,6 +21694,58 @@
           this.renderCard(row);
         }
       },
+      async openPdf(row) {
+        const lib = await this.loadLib();
+        if (!this.files.includes(row)) return;
+        const bytes = new Uint8Array(await row.file.arrayBuffer());
+        if (!this.files.includes(row)) return;
+        const task = lib.getDocument({ data: bytes, worker: this.worker, enableXfa: true, isEvalSupported: false, maxImageSize: PDFT_LIMITS.maxImagePx, canvasMaxAreaInBytes: PDFT_LIMITS.canvasMaxPx * 4, verbosity: 0 });
+        row.task = task;
+        task.onPassword = (update, reason) => this.askPassword(row, update, reason === lib.PasswordResponses.INCORRECT_PASSWORD);
+        const doc = await task.promise;
+        if (!this.files.includes(row)) { task.destroy(); return; }
+        if (doc.isPureXfa) { throw Object.assign(new Error('xfa'), { name: 'XfaUnsupported' }); }
+        row.doc = doc; row.pages = doc.numPages;
+        const first = await doc.getPage(1);
+        const vp = first.getViewport({ scale: 1 });
+        row.ratio = vp.width / vp.height;
+        first.cleanup();
+      },
+      // A JPEG or PNG becomes one page. It is redrawn once into a canvas (the browser applies the camera's rotation), at most photoMaxSide px, and kept as a JPEG for the PDF.
+      async openImage(row) {
+        const L = PDFT_LIMITS;
+        const url = URL.createObjectURL(row.file);
+        try {
+          const img = new Image();
+          img.src = url;
+          try { await img.decode(); } catch { throw Object.assign(new Error('This picture could not be read. It may be damaged, or it may not be a real JPEG or PNG.'), { pdfCode: 'photo' }); }
+          const nw = img.naturalWidth, nh = img.naturalHeight;
+          const bad = (m) => Object.assign(new Error(m), { pdfCode: 'photo' });
+          if (!nw || !nh) throw bad('This picture could not be read. It may be damaged.');
+          if (nw * nh > L.photoMaxPx) throw bad(`This picture is ${nw} x ${nh} pixels, which is too big to use here. Make it smaller first.`);
+          const k = Math.min(1, L.photoMaxSide / Math.max(nw, nh));
+          const size = pdfCanvasSize(nw * k, nh * k);
+          if (!size) throw bad('This picture is too big to use here.');
+          const jpeg = await new Promise((res) => {
+            const c = document.createElement('canvas'); c.width = size.w; c.height = size.h;
+            const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size.w, size.h); ctx.drawImage(img, 0, 0, size.w, size.h);
+            c.toBlob(res, 'image/jpeg', 0.9);
+            c.width = 0; c.height = 0;
+          });
+          if (!jpeg) throw bad('This picture could not be converted. Try another picture.');
+          row.jpeg = new Uint8Array(await jpeg.arrayBuffer());
+          row.imgW = size.w; row.imgH = size.h; row.pages = 1; row.ratio = size.w / size.h;
+          // a small copy for the thumbnail
+          const t = pdfThumbSize(size.w, size.h, 2);
+          if (t.size) {
+            const c = document.createElement('canvas'); c.width = t.size.w; c.height = t.size.h;
+            c.getContext('2d').drawImage(img, 0, 0, t.size.w, t.size.h);
+            row.thumbBlob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+            row.thumbW = t.size.w; row.thumbH = t.size.h;
+            c.width = 0; c.height = 0;
+          }
+        } finally { URL.revokeObjectURL(url); }
+      },
       askPassword(row, update, wrong) {
         row.status = 'locked'; row.pass = { update, wrong };
         this.renderCard(row);
@@ -21593,29 +21753,29 @@
         if (input) input.focus();
       },
       remove(row) {
-        this.unobserve(row);
+        const had = this.items.some(i => i.row === row);
         this.files = this.files.filter(f => f !== row);
         try { row.task && row.task.destroy(); } catch { /* gone */ }
-        row.doc = null; row.task = null;
+        row.doc = null; row.task = null; row.pw = ''; row.jpeg = null; row.thumbBlob = null;
         const li = document.querySelector(`[data-pdf-id="${row.id}"]`);
         if (li) li.remove();
+        if (had) { this.dropItems(this.items.filter(i => i.row === row)); this.undo = []; this.parts = []; this.renderParts(); this.renderWork(); }
         this.say(`Removed ${row.name}.`);
         const next = this.el('pdfPick'); if (next) next.focus();
       },
       buildCard(row) {
         const li = document.createElement('li');
         li.className = 'pdf-file'; li.dataset.pdfId = row.id;
-        li.innerHTML = `<div class="pdf-file-head"><div class="pdf-file-info"><span class="pdf-file-name"></span><span class="pdf-file-meta"></span></div><button type="button" class="studio-btn ghost pdf-btn pdf-remove">Remove</button></div>
+        li.innerHTML = `<div class="pdf-file-head"><div class="pdf-file-info"><span class="pdf-file-name"></span><span class="pdf-file-meta"></span></div><button type="button" class="btn-secondary-sm pdf-btn pdf-remove">Remove</button></div>
           <p class="pdf-note" role="status" hidden></p>
-          <form class="pdf-pass" hidden><label></label><input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" /><div class="pdf-row"><button type="submit" class="studio-btn primary pdf-btn">Unlock</button><button type="button" class="studio-btn pdf-btn pdf-pass-cancel">Cancel</button></div></form>
-          <ol class="pdf-thumbs" hidden></ol>`;
+          <form class="pdf-pass" hidden><label></label><input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" /><div class="pdf-row"><button type="submit" class="studio-btn primary pdf-btn">Unlock</button><button type="button" class="btn-secondary-sm pdf-btn pdf-pass-cancel">Cancel</button></div></form>`;
         li.querySelector('.pdf-file-name').textContent = row.name;
         const rm = li.querySelector('.pdf-remove');
         rm.setAttribute('aria-label', `Remove ${row.name}`);
         rm.addEventListener('click', () => this.remove(row));
         const form = li.querySelector('.pdf-pass'), pass = form.querySelector('input'), labelEl = form.querySelector('label');
         const pid = `${row.id}-pw`; pass.id = pid; labelEl.htmlFor = pid;
-        form.addEventListener('submit', (e) => { e.preventDefault(); if (!pass.value || !row.pass) return; const u = row.pass.update, v = pass.value; pass.value = ''; row.status = 'loading'; row.pass = null; this.renderCard(row); u(v); });
+        form.addEventListener('submit', (e) => { e.preventDefault(); if (!pass.value || !row.pass) return; const u = row.pass.update, v = pass.value; pass.value = ''; row.pw = v; row.status = 'loading'; row.pass = null; this.renderCard(row); u(v); });
         form.querySelector('.pdf-pass-cancel').addEventListener('click', () => { const name = row.name; this.remove(row); this.say(`${name} is locked and was not opened.`); });
         this.el('pdfFiles').appendChild(li);
         this.renderCard(row);
@@ -21623,8 +21783,9 @@
       renderCard(row) {
         const li = document.querySelector(`[data-pdf-id="${row.id}"]`);
         if (!li) return;
-        const meta = li.querySelector('.pdf-file-meta'), note = li.querySelector('.pdf-note'), form = li.querySelector('.pdf-pass'), ol = li.querySelector('.pdf-thumbs');
-        meta.textContent = row.status === 'ready' ? `${row.pages} ${row.pages === 1 ? 'page' : 'pages'} \u00B7 ${formatSize(row.size)}` : row.status === 'loading' || row.status === 'queued' ? `${formatSize(row.size)} \u00B7 opening\u2026` : row.status === 'locked' ? `${formatSize(row.size)} \u00B7 locked` : formatSize(row.size);
+        const meta = li.querySelector('.pdf-file-meta'), note = li.querySelector('.pdf-note'), form = li.querySelector('.pdf-pass');
+        const what = row.kind === 'image' ? 'picture' : `${row.pages} ${row.pages === 1 ? 'page' : 'pages'}`;
+        meta.textContent = row.status === 'ready' ? `${what} \u00B7 ${formatSize(row.size)}` : row.status === 'loading' || row.status === 'queued' ? `${formatSize(row.size)} \u00B7 opening\u2026` : row.status === 'locked' ? `${formatSize(row.size)} \u00B7 locked` : formatSize(row.size);
         note.hidden = !row.note;
         note.textContent = row.note;
         note.className = `pdf-note${row.noteKind ? ` is-${row.noteKind}` : ''}`;
@@ -21633,92 +21794,321 @@
         if (row.status === 'locked') {
           form.querySelector('label').textContent = row.pass && row.pass.wrong ? 'That password did not work. Try again:' : `${row.name} is locked. Type its password:`;
         }
-        if (row.status === 'ready' && !ol.dataset.built) {
-          ol.dataset.built = '1'; ol.hidden = false;
-          ol.style.setProperty('--pdf-ratio', String(Math.min(3, Math.max(0.33, row.ratio || 0.77)).toFixed(3)));
-          ol.setAttribute('aria-label', `Pages of ${row.name}`);
-          const frag = document.createDocumentFragment();
-          row.thumbs = [];
-          for (let i = 1; i <= row.pages; i++) {
-            const t = document.createElement('li');
-            t.className = 'pdf-thumb'; t.dataset.page = String(i);
-            t.innerHTML = '<div class="pdf-thumb-box"></div><span class="pdf-thumb-n"></span>';
-            t.querySelector('.pdf-thumb-n').textContent = `Page ${i}`;
-            frag.appendChild(t);
-            row.thumbs.push({ n: i, el: t, canvas: null, state: 'idle', task: null });
-          }
-          ol.appendChild(frag);
-        }
       },
+
+      // ── the page list: every page of every open file, in the order the new PDF will have ──
+      addItems(row) {
+        for (let p = 1; p <= row.pages; p++) this.items.push({ id: `i${++this.itemSeq}`, row, page: p, rot: 0, sel: false, el: null, canvas: null, state: 'idle', task: null, vis: false, cancelled: false });
+        this.parts = []; this.renderParts();
+        this.renderWork();
+      },
+      dropItems(list) {
+        const gone = new Set(list);
+        for (const it of list) { this.release(it); if (this.observer && it.el) this.observer.unobserve(it.el); if (it.el) it.el.remove(); it.el = null; }
+        this.items = this.items.filter(i => !gone.has(i));
+      },
+      selected() { return this.items.filter(i => i.sel); },
+      itemLi(it) {
+        if (it.el) return it.el;
+        const li = document.createElement('li');
+        li.className = 'pdf-thumb'; li.dataset.item = it.id; li.draggable = true;
+        li.innerHTML = '<div class="pdf-thumb-box"></div><span class="pdf-thumb-n"></span><span class="pdf-thumb-src"></span><div class="pdf-thumb-bar"><label class="pdf-sel"><input type="checkbox" /></label><button type="button" class="btn-secondary-sm pdf-mv" data-d="-1">\u25C0</button><button type="button" class="btn-secondary-sm pdf-mv" data-d="1">\u25B6</button></div>';
+        li.querySelector('input').addEventListener('change', (e) => { it.sel = e.target.checked; li.classList.toggle('is-selected', it.sel); this.renderBar(); });
+        for (const b of li.querySelectorAll('.pdf-mv')) b.addEventListener('click', () => this.move(it, Number(b.dataset.d)));
+        li.addEventListener('dragstart', (e) => { this.dragId = it.id; try { e.dataTransfer.setData('text/plain', it.id); e.dataTransfer.effectAllowed = 'move'; } catch { /* ignore */ } li.classList.add('is-dragging'); });
+        li.addEventListener('dragend', () => { this.dragId = null; li.classList.remove('is-dragging'); });
+        li.addEventListener('dragover', (e) => { if (this.dragId && this.dragId !== it.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } });
+        li.addEventListener('drop', (e) => { if (!this.dragId) return; e.preventDefault(); e.stopPropagation(); const from = this.items.find(i => i.id === this.dragId); this.dragId = null; if (from && from !== it) this.moveTo(from, this.items.indexOf(it)); });
+        it.el = li; li._item = it;
+        if (this.observer) this.observer.observe(li);
+        return li;
+      },
+      // Brings the list on screen in the order of this.items; page numbers and labels follow the position
+      renderWork() {
+        const sec = this.el('pdfWork'), grid = this.el('pdfPages');
+        if (!sec) return;
+        sec.hidden = !this.items.length;
+        const many = new Set(this.items.map(i => i.row)).size > 1;
+        const first = this.items[0];
+        if (first) grid.style.setProperty('--pdf-ratio', String(Math.min(3, Math.max(0.33, first.row.ratio || 0.77)).toFixed(3)));
+        this.items.forEach((it, idx) => {
+          const li = this.itemLi(it);
+          if (grid.children[idx] !== li) grid.insertBefore(li, grid.children[idx] || null);
+          const n = idx + 1;
+          li.dataset.page = String(n);
+          li.querySelector('.pdf-thumb-n').textContent = `Page ${n}`;
+          const src = li.querySelector('.pdf-thumb-src');
+          src.textContent = many || it.rot ? `${many ? it.row.name : ''}${many && it.row.kind !== 'image' ? ` p.${it.page}` : ''}${it.rot ? `${many ? ' \u00B7 ' : ''}turned ${it.rot}\u00B0` : ''}` : '';
+          src.hidden = !src.textContent;
+          const nm = `page ${n} of ${this.items.length}${many ? `, ${it.row.name}` : ''}`;
+          const cb = li.querySelector('input'); cb.checked = it.sel; cb.setAttribute('aria-label', `Select ${nm}`);
+          li.classList.toggle('is-selected', it.sel);
+          const [b1, b2] = li.querySelectorAll('.pdf-mv');
+          b1.setAttribute('aria-label', `Move page ${n} earlier`); b2.setAttribute('aria-label', `Move page ${n} later`);
+          b1.disabled = idx === 0; b2.disabled = idx === this.items.length - 1;
+        });
+        while (grid.children.length > this.items.length) grid.lastElementChild.remove();
+        this.observe();
+        this.renderBar();
+      },
+      renderBar() {
+        const n = this.items.length, s = this.selected().length, files = new Set(this.items.map(i => i.row)).size;
+        this.el('pdfWorkInfo').textContent = `${n} ${n === 1 ? 'page' : 'pages'} from ${files} ${files === 1 ? 'file' : 'files'}. ${s} selected.`;
+        const set = (id, off) => { this.el(id).disabled = off || this.working; };
+        set('pdfSelAll', !n || s === n); set('pdfSelNone', !s); set('pdfRotL', !s); set('pdfRotR', !s); set('pdfDel', !s); set('pdfUndo', !this.undo.length);
+        set('pdfSaveAll', !n); set('pdfSaveSel', !s); set('pdfSplitGo', !n);
+      },
+      snapshot() {
+        this.undo.push(this.items.map(i => ({ it: i, rot: i.rot })));
+        if (this.undo.length > PDFT_LIMITS.undoMax) this.undo.shift();
+      },
+      undoLast() {
+        const snap = this.undo.pop();
+        if (!snap) return;
+        const keep = new Set(snap.map(s => s.it));
+        // pages that were deleted come back (their canvases were freed; they are drawn again when they show)
+        this.items = snap.map(s => { s.it.rot = s.rot; return s.it; });
+        for (const it of this.items) { if (it.el && this.observer) { this.observer.observe(it.el); } this.redraw(it); }
+        void keep;
+        this.parts = []; this.renderParts();
+        this.renderWork();
+        this.out('Undone.');
+      },
+      selectAll(on) { for (const it of this.items) it.sel = on; this.renderWork(); },
+      rotate(deg) {
+        const sel = this.selected();
+        if (!sel.length) return;
+        this.snapshot();
+        for (const it of sel) { it.rot = (it.rot + deg + 360) % 360; this.redraw(it); }
+        this.parts = []; this.renderParts();
+        this.renderWork();
+        this.out(`Turned ${sel.length} ${sel.length === 1 ? 'page' : 'pages'} ${deg > 0 ? 'right' : 'left'}.`);
+      },
+      removeSelected() {
+        const sel = this.selected();
+        if (!sel.length) return;
+        this.snapshot();
+        // the items stay in the undo snapshot: only their canvases and list entries go
+        for (const it of sel) { this.release(it); if (this.observer && it.el) this.observer.unobserve(it.el); if (it.el) { it.el.remove(); } it.sel = false; }
+        const gone = new Set(sel);
+        this.items = this.items.filter(i => !gone.has(i));
+        this.parts = []; this.renderParts();
+        this.renderWork();
+        this.out(`Deleted ${sel.length} ${sel.length === 1 ? 'page' : 'pages'}. Undo brings ${sel.length === 1 ? 'it' : 'them'} back.`);
+        const u = this.el('pdfUndo'); if (u && !u.disabled) u.focus();
+      },
+      move(it, d) { const i = this.items.indexOf(it); this.moveTo(it, i + d, d); },
+      moveTo(it, to, d) {
+        const from = this.items.indexOf(it);
+        if (from < 0 || to < 0 || to >= this.items.length || to === from) return;
+        this.snapshot();
+        this.items.splice(from, 1); this.items.splice(to, 0, it);
+        this.parts = []; this.renderParts();
+        this.renderWork();
+        this.out(`Moved to position ${to + 1}.`);
+        if (d) { const b = it.el && it.el.querySelector(`.pdf-mv[data-d="${d}"]`); if (b && !b.disabled) b.focus(); else if (it.el) { const o = it.el.querySelector('.pdf-mv:not(:disabled)'); if (o) o.focus(); } }
+      },
+      out(text) { const m = this.el('pdfOutMsg'); m.textContent = text; m.hidden = !text; },
+
       // ── lazy thumbnails: draw a page only near the screen, free it when it is far away ──
-      observe(row) {
-        if (row.status !== 'ready' || row.observer || this.suspended) return;
-        const ol = document.querySelector(`[data-pdf-id="${row.id}"] .pdf-thumbs`);
-        if (!ol) return;
-        const byEl = new Map(row.thumbs.map(t => [t.el, t]));
-        row.observer = new IntersectionObserver((entries) => {
-          for (const en of entries) { const t = byEl.get(en.target); if (!t) continue; if (en.isIntersecting) this.want(row, t); else this.release(row, t); }
+      observe() {
+        if (this.suspended || this.observer || !this.items.length) return;
+        this.observer = new IntersectionObserver((entries) => {
+          for (const en of entries) {
+            const it = en.target._item; // a page that is not in the list any more is ignored (it is unobserved)
+            if (!it) continue;
+            it.vis = en.isIntersecting;
+            if (it.vis) this.want(it); else this.release(it);
+          }
         }, { rootMargin: '400px 0px' });
-        for (const t of row.thumbs) row.observer.observe(t.el);
+        for (const it of this.items) if (it.el) this.observer.observe(it.el);
       },
-      unobserve(row) {
-        if (row.observer) { row.observer.disconnect(); row.observer = null; }
-        for (const t of row.thumbs) this.release(row, t);
+      unobserve() {
+        if (this.observer) { this.observer.disconnect(); this.observer = null; }
+        for (const it of this.items) { it.vis = false; this.release(it); }
       },
-      want(row, t) {
-        if (t.state !== 'idle') return;
-        t.state = 'queued';
-        this.queue.push({ row, t });
+      want(it) {
+        if (it.state !== 'idle') return;
+        it.state = 'queued';
+        this.queue.push(it);
         this.pump();
       },
-      release(row, t) {
-        if (t.state === 'queued') { t.state = 'idle'; this.queue = this.queue.filter(q => q.t !== t); return; }
-        if (t.task) { try { t.task.cancel(); } catch { /* done */ } }
-        if (t.state === 'rendering') { t.state = 'idle'; t.cancelled = true; }
-        this.free(t);
-        if (t.state === 'done') t.state = 'idle';
+      // After a turn: draw it again if it is on screen
+      redraw(it) {
+        this.release(it);
+        if (it.vis) this.want(it);
       },
-      free(t) {
-        if (!t.canvas) return;
-        t.canvas.width = 0; t.canvas.height = 0; // gives the memory back at once (Safari keeps big canvases alive otherwise)
-        t.canvas.remove(); t.canvas = null;
+      release(it) {
+        if (it.state === 'queued') { it.state = 'idle'; this.queue = this.queue.filter(q => q !== it); return; }
+        if (it.task) { try { it.task.cancel(); } catch { /* done */ } }
+        if (it.state === 'rendering') { it.state = 'idle'; it.cancelled = true; }
+        this.free(it);
+        if (it.state === 'done') it.state = 'idle';
+      },
+      free(it) {
+        if (!it.canvas) return;
+        it.canvas.width = 0; it.canvas.height = 0; // gives the memory back at once (Safari keeps big canvases alive otherwise)
+        it.canvas.remove(); it.canvas = null;
         this.live--; this.stats.freed++;
       },
       pump() {
         while (this.busy < 2 && this.live < PDFT_LIMITS.liveMax && this.queue.length) {
-          const { row, t } = this.queue.shift();
-          if (t.state !== 'queued' || !row.doc) continue;
+          const it = this.queue.shift();
+          if (it.state !== 'queued' || (!it.row.doc && it.row.kind !== 'image') || !this.items.includes(it)) { if (it.state === 'queued') it.state = 'idle'; continue; }
           this.busy++;
-          this.draw(row, t).finally(() => { this.busy--; this.pump(); });
+          this.draw(it).finally(() => { this.busy--; this.pump(); });
         }
       },
-      async draw(row, t) {
-        t.state = 'rendering'; t.cancelled = false;
+      async draw(it) {
+        it.state = 'rendering'; it.cancelled = false;
         let page = null;
         try {
-          page = await row.doc.getPage(t.n);
-          if (t.cancelled || t.state !== 'rendering') return;
-          const vp1 = page.getViewport({ scale: 1 });
-          const { scale, size } = pdfThumbSize(vp1.width, vp1.height, window.devicePixelRatio);
-          if (!size) { t.state = 'done'; return; } // would be beyond the canvas limit: leave the grey box
-          const canvas = document.createElement('canvas');
-          canvas.width = size.w; canvas.height = size.h;
+          let canvas;
+          if (it.row.kind === 'image') {
+            canvas = await this.drawPhoto(it);
+            if (!canvas) { it.state = 'done'; return; }
+            if (it.cancelled || it.state !== 'rendering') { canvas.width = 0; canvas.height = 0; return; }
+            this.live++; this.stats.peakLive = Math.max(this.stats.peakLive, this.live);
+            it.canvas = canvas;
+          } else {
+            page = await it.row.doc.getPage(it.page);
+            if (it.cancelled || it.state !== 'rendering') return;
+            const rotation = (page.rotate + it.rot) % 360;
+            const vp1 = page.getViewport({ scale: 1, rotation });
+            const { size } = pdfThumbSize(vp1.width, vp1.height, window.devicePixelRatio);
+            if (!size) { it.state = 'done'; return; } // would be beyond the canvas limit: leave the grey box
+            canvas = document.createElement('canvas');
+            canvas.width = size.w; canvas.height = size.h;
+            this.live++; this.stats.peakLive = Math.max(this.stats.peakLive, this.live);
+            it.canvas = canvas;
+            it.task = page.render({ canvas, viewport: page.getViewport({ scale: size.w / vp1.width, rotation }) });
+            await it.task.promise;
+            it.task = null;
+          }
           canvas.setAttribute('aria-hidden', 'true');
-          this.live++; this.stats.peakLive = Math.max(this.stats.peakLive, this.live);
-          t.canvas = canvas;
-          t.task = page.render({ canvas, viewport: page.getViewport({ scale: size.w / vp1.width }) });
-          await t.task.promise;
-          t.task = null;
-          if (t.cancelled || t.state !== 'rendering') { this.free(t); return; }
-          t.el.querySelector('.pdf-thumb-box').appendChild(canvas);
-          t.state = 'done'; this.stats.rendered++;
+          if (it.cancelled || it.state !== 'rendering') { this.free(it); return; }
+          it.el.querySelector('.pdf-thumb-box').appendChild(canvas);
+          it.state = 'done'; this.stats.rendered++;
         } catch (e) {
-          t.task = null;
-          this.free(t);
-          if (t.state === 'rendering' && !t.cancelled) t.state = 'idle';
+          it.task = null;
+          this.free(it);
+          if (it.state === 'rendering' && !it.cancelled) it.state = 'idle';
         } finally {
           if (page) { try { page.cleanup(); } catch { /* gone */ } }
         }
+      },
+      async drawPhoto(it) {
+        const row = it.row;
+        if (!row.thumbBlob) return null;
+        const url = URL.createObjectURL(row.thumbBlob);
+        try {
+          const img = new Image(); img.src = url; await img.decode();
+          const turn = it.rot % 180 !== 0;
+          const size = pdfCanvasSize(turn ? row.thumbH : row.thumbW, turn ? row.thumbW : row.thumbH);
+          if (!size) return null;
+          const c = document.createElement('canvas'); c.width = size.w; c.height = size.h;
+          const ctx = c.getContext('2d');
+          ctx.translate(size.w / 2, size.h / 2); ctx.rotate(it.rot * Math.PI / 180);
+          ctx.drawImage(img, -row.thumbW / 2, -row.thumbH / 2, row.thumbW, row.thumbH);
+          return c;
+        } finally { URL.revokeObjectURL(url); }
+      },
+
+      // ── saving: split, extract, merge. pdf-lib builds a new file from the pages in the list; the source files are not changed ──
+      baseName() { const f = this.items[0]; return pdfSafeName(f ? f.row.name : 'pdf'); },
+      defaultName(sel) { const rows = new Set(this.items.map(i => i.row)); return rows.size > 1 ? 'merged' : `${this.baseName()}${sel ? '-selected' : '-edited'}`; },
+      async build(list) {
+        const L = await this.loadWriter();
+        const out = await L.PDFDocument.create();
+        const copies = new Map(); // item -> copied page (copied once per source file, so shared fonts and pictures are not repeated)
+        const byRow = new Map();
+        for (const it of list) if (it.row.kind !== 'image') { if (!byRow.has(it.row)) byRow.set(it.row, []); byRow.get(it.row).push(it); }
+        for (const [row, its] of byRow) {
+          const src = await L.PDFDocument.load(new Uint8Array(await row.file.arrayBuffer()), { password: row.pw || '' });
+          const got = await out.copyPages(src, its.map(i => i.page - 1));
+          its.forEach((it, k) => copies.set(it, got[k]));
+        }
+        const embedded = new Map();
+        for (const it of list) {
+          let page;
+          if (it.row.kind === 'image') {
+            let img = embedded.get(it.row);
+            if (!img) { img = await out.embedJpg(it.row.jpeg); embedded.set(it.row, img); }
+            // A4, turned to suit the picture, 24 pt margin, picture centred
+            const land = img.width > img.height, W = land ? 842 : 595, H = land ? 595 : 842, m = 24;
+            const k = Math.min((W - 2 * m) / img.width, (H - 2 * m) / img.height);
+            page = out.addPage([W, H]);
+            page.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+          } else {
+            page = out.addPage(copies.get(it));
+          }
+          if (it.rot) page.setRotation(L.degrees((page.getRotation().angle + it.rot) % 360));
+        }
+        return out.save();
+      },
+      buildError(e) {
+        if (e && e.pdfCode === 'lib') return 'The tool that saves PDFs could not be loaded. Check your internet connection and try again. Nothing was sent anywhere.';
+        if (e && /password|encrypt/i.test(`${e.name} ${e.message}`)) return 'A locked file could not be read again. Remove it and add it again with its password.';
+        return 'The new PDF could not be made. The files may be too big for this device\u2019s memory: try fewer or smaller files.';
+      },
+      sourcesBytes(list) { return [...new Set(list.map(i => i.row))].reduce((n, r) => n + r.size, 0); },
+      lockedNote(list) { return list.some(i => i.row.pw) ? ' The new file is not locked.' : ''; },
+      async withBusy(fn) {
+        if (this.working) return;
+        this.working = true; this.renderBar();
+        this.out('Working\u2026');
+        try { await fn(); } catch (e) { this.out(this.buildError(e)); } finally { this.working = false; this.renderBar(); }
+      },
+      download(blob, name) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; a.hidden = true;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 30000);
+      },
+      async saveOne(list, base) {
+        if (!list.length) return;
+        await this.withBusy(async () => {
+          const bytes = await this.build(list);
+          const name = `${pdfSafeName(base)}.pdf`;
+          this.download(new Blob([bytes], { type: 'application/pdf' }), name);
+          this.out(`Saved ${name}: ${list.length} ${list.length === 1 ? 'page' : 'pages'}, ${formatSize(bytes.length)} (the files it came from: ${formatSize(this.sourcesBytes(list))}).${this.lockedNote(list)}`);
+        });
+      },
+      async split() {
+        const total = this.items.length;
+        if (!total) return;
+        const r = this.el('pdfSplitModeN').checked ? pdfEveryN(this.el('pdfSplitN').value, total) : pdfParseRanges(this.el('pdfSplitR').value, total);
+        if (r.error) { this.out(r.error); return; }
+        if (r.parts.length > 200) { this.out(`That would make ${r.parts.length} files. Choose fewer than 200.`); return; }
+        await this.withBusy(async () => {
+          const base = this.baseName(), every = this.el('pdfSplitModeN').checked, parts = [];
+          for (const [k, pos] of r.parts.entries()) {
+            const list = pos.map(p => this.items[p - 1]);
+            const bytes = await this.build(list);
+            const label = every ? `part-${k + 1}` : `pages-${pos[0]}${pos.length > 1 ? `-${pos[pos.length - 1]}` : ''}`;
+            parts.push({ name: `${base}-${label}.pdf`, pages: pos.length, size: bytes.length, blob: new Blob([bytes], { type: 'application/pdf' }) });
+          }
+          this.parts = parts;
+          this.renderParts();
+          this.out(`Made ${parts.length} ${parts.length === 1 ? 'file' : 'files'} from ${total} ${total === 1 ? 'page' : 'pages'}. Nothing is saved until you press Download.`);
+        });
+      },
+      renderParts() {
+        const box = this.el('pdfParts'), ul = this.el('pdfPartsList');
+        if (!box) return;
+        box.hidden = !this.parts.length;
+        ul.textContent = '';
+        this.parts.forEach((p, k) => {
+          const li = document.createElement('li');
+          const span = document.createElement('span'); span.textContent = `${p.name} \u00B7 ${p.pages} ${p.pages === 1 ? 'page' : 'pages'} \u00B7 ${formatSize(p.size)}`;
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-secondary-sm pdf-btn'; b.textContent = 'Download'; b.setAttribute('aria-label', `Download ${p.name}`);
+          b.addEventListener('click', () => this.download(p.blob, p.name));
+          li.append(span, b); ul.appendChild(li); void k;
+        });
+      },
+      async downloadAllParts() {
+        for (const p of this.parts) { this.download(p.blob, p.name); await new Promise(r => setTimeout(r, 400)); }
       },
     };
 

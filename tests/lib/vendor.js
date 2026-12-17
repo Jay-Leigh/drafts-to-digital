@@ -17,6 +17,8 @@ const LIBS = [
   // PDF tools: the legacy build of PDF.js 6.5.438 (the page checks both files against SRI hashes, so these must be the real files)
   { re: /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.min\.mjs$/, file: 'pdfjs-legacy-pdf.min.mjs', url: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs', stub: '/* stubbed in tests */' },
   { re: /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.worker\.min\.mjs$/, file: 'pdfjs-legacy-pdf.worker.min.mjs', url: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs', stub: '/* stubbed in tests */' },
+  // PDF tools PR-2: the writer, @cantoo/pdf-lib 2.11.1 (checked by SRI in the page; must be the real file, and must come before the pdf-lib 1.17.1 entry)
+  { re: /@cantoo\/pdf-lib@2\.11\.1\/dist\/pdf-lib\.min\.js$/, file: 'pdflib-cantoo-2.11.1.min.js', url: 'https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js', stub: 'throw new Error("stubbed")' },
   { re: /pdf-lib/, file: 'pdf-lib.min.js', url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', stub: 'window.PDFLib = undefined;' },
   { re: /browser-image-compression/, stub: 'window.imageCompression = async (f) => f;' },
   { re: /pptxgen/, file: 'pptxgen.min.js', url: 'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.min.js', stub: '/* stubbed in tests */' },

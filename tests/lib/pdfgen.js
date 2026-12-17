@@ -108,4 +108,37 @@ function makeXfa() {
   return assemble(objs, catalog, null);
 }
 
-module.exports = { makePdf, makeCorrupt, makeXfa };
+// A plain PNG (solid colour with a darker bar), for the picture tests
+function makePng(w, h, [r, g, b] = [200, 120, 60]) {
+  const zlib = require('zlib');
+  const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+  const crc = (buf) => { let c = 0xffffffff; for (const x of buf) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type, 'latin1'), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.alloc(1 + w * 3);
+  for (let x = 0; x < w; x++) { row[1 + x * 3] = r; row[2 + x * 3] = g; row[3 + x * 3] = b; }
+  const bar = Buffer.from(row); for (let x = 0; x < w; x++) { bar[1 + x * 3] = 20; bar[2 + x * 3] = 60; bar[3 + x * 3] = 20; }
+  const rows = []; for (let y = 0; y < h; y++) rows.push(y < h / 8 ? bar : row);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+// Reads a PDF made by the tool with the same writer library the page uses (from tests/.cache): [{ label: 'Page 2 of 3' | '', rot, w, h }]
+async function readPdf(buf, password) {
+  const fs = require('fs');
+  const path = require('path');
+  const code = fs.readFileSync(path.join(__dirname, '..', '.cache', 'pdflib-cantoo-2.11.1.min.js'), 'utf8');
+  const m = { exports: {} };
+  new Function('module', 'exports', code)(m, m.exports);
+  const L = m.exports;
+  const doc = await L.PDFDocument.load(new Uint8Array(buf), password ? { password } : {});
+  return doc.getPages().map((p) => {
+    const c = p.node.Contents(); const parts = [];
+    const one = (x) => { const o = doc.context.lookup(x); try { parts.push(Buffer.from(L.decodePDFRawStream(o).decode())); } catch { /* not a stream */ } };
+    if (c && typeof c.size === 'function') for (let i = 0; i < c.size(); i++) one(c.get(i)); else if (c) one(c);
+    const m2 = /\(Page (\d+) of (\d+)\)/.exec(Buffer.concat(parts).toString('latin1'));
+    const { width, height } = p.getSize();
+    return { label: m2 ? `Page ${m2[1]} of ${m2[2]}` : '', rot: p.getRotation().angle, w: Math.round(width), h: Math.round(height) };
+  });
+}
+
+module.exports = { makePdf, makeCorrupt, makeXfa, makePng, readPdf };

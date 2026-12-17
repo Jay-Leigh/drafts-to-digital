@@ -25,7 +25,7 @@ async function open(h, o = {}) {
 }
 const add = (app, files) => app.page.setInputFiles('#pdfFile', files);
 const settled = (app, n) => app.until(`pdfTools.files.length >= ${n} && pdfTools.files.every(f => f.status === 'ready' || f.status === 'error' || f.status === 'locked')`, { what: 'files settled', timeout: 30000 });
-const canvases = (app) => app.page.evaluate(() => [...document.querySelectorAll('#pdfFiles .pdf-thumb canvas')].map(c => Number(c.closest('.pdf-thumb').dataset.page)));
+const canvases = (app) => app.page.evaluate(() => [...document.querySelectorAll('#pdfPages .pdf-thumb canvas')].map(c => Number(c.closest('.pdf-thumb').dataset.page)));
 const noteOf = (app, i = 0) => app.page.evaluate((k) => document.querySelectorAll('#pdfFiles .pdf-file')[k].querySelector('.pdf-note').textContent, i);
 const skip = (title) => { if (!haveLib) { t.skip(`${title} (PDF.js is not cached: put the two files from jsDelivr pdfjs-dist@6.5.438/legacy/build into tests/.cache, see lib/vendor.js)`); return false; } return true; };
 const test = (title, fn, o) => { if (skip(title)) t.test(title, fn, o); };
@@ -49,10 +49,10 @@ test('the picker adds several PDFs: pages and size shown, thumbnails drawn, noth
   const a = makePdf(3), b = makePdf(5, { size: [595, 842] });
   await add(app, [pdf('first.pdf', a), pdf('Second file.pdf', b)]);
   await settled(app, 2);
-  const rows = await app.page.evaluate(() => [...document.querySelectorAll('#pdfFiles .pdf-file')].map(li => ({ name: li.querySelector('.pdf-file-name').textContent, meta: li.querySelector('.pdf-file-meta').textContent, n: li.querySelectorAll('.pdf-thumb').length })));
+  const rows = await app.page.evaluate(() => [...document.querySelectorAll('#pdfFiles .pdf-file')].map(li => ({ name: li.querySelector('.pdf-file-name').textContent, meta: li.querySelector('.pdf-file-meta').textContent, n: 0 })));
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].name, 'first.pdf'); assert.match(rows[0].meta, /^3 pages · \d+(\.\d)? KB$/); assert.equal(rows[0].n, 3);
-  assert.match(rows[1].meta, /^5 pages/); assert.equal(rows[1].n, 5);
+  assert.equal(rows[0].name, 'first.pdf'); assert.match(rows[0].meta, /^3 pages · \d+(\.\d)? KB$/); assert.equal(await app.page.evaluate(() => document.querySelectorAll('#pdfPages .pdf-thumb').length), 8);
+  assert.match(rows[1].meta, /^5 pages/);
   await app.until(`pdfTools.stats.rendered >= 8`, { what: '8 thumbnails drawn' });
   assert.equal((await canvases(app)).length, 8);
   const urls = seen.map(s => s.url).filter(u => !u.startsWith('blob:') && !u.startsWith('data:'));
@@ -93,7 +93,7 @@ test('a 120-page file draws thumbnails lazily, frees them when they scroll away,
   const first = await canvases(app);
   assert.ok(first.length >= 1 && first.length < 60, `expected a few thumbnails near the top, got ${first.length}`);
   assert.ok(first.includes(1) && !first.includes(120));
-  await app.page.evaluate(() => document.querySelector('#pdfFiles .pdf-thumb[data-page="120"]').scrollIntoView());
+  await app.page.evaluate(() => document.querySelector('#pdfPages .pdf-thumb[data-page="120"]').scrollIntoView());
   await app.until(`document.querySelector('.pdf-thumb[data-page="120"] canvas')`, { what: 'page 120 drawn after scrolling' });
   await h.sleep(300);
   const later = await canvases(app);
@@ -169,7 +169,7 @@ test('bad files get a clear message: corrupt, XFA form, empty, not a PDF', async
   assert.match(notes[0], /broken\.pdf: This file is damaged, or it is not a real PDF/);
   assert.match(notes[1], /XFA form .* cannot be opened here/);
   assert.match(notes[2], /empty \(0 bytes\)/);
-  assert.match(notes[3], /not a PDF file/);
+  assert.match(notes[3], /not a PDF file or a JPEG or PNG picture/);
   assert.equal(notes[4], '');
   assert.equal(await app.ev('pdfTools.files[4].status'), 'ready', 'a good file next to bad ones still opens');
   assert.deepEqual(app.pageErrors, []);
@@ -224,11 +224,12 @@ test('canvas limits: nothing above 16,777,216 px is ever allocated, even for a h
 for (const width of [320, 390, 1280]) {
   test(`${width}px: no sideways scroll with a very long file name, an error and a locked file; the controls are reachable by keyboard`, async (h) => {
     const app = await open(h, { width, height: 760 });
-    const chooserP = app.page.waitForEvent('filechooser', { timeout: 15000 });
+    const chooserP = app.page.waitForEvent('filechooser', { timeout: 15000 }); chooserP.catch(() => {}); // (a failure elsewhere in the test must not become an unhandled rejection)
     await h.sleep(200);
     const long = 'Averyveryverylongfilenamewithoutbreaks' + 'x'.repeat(90) + '.pdf';
     await add(app, [pdf(long, makePdf(6)), pdf('broken.pdf', makeCorrupt()), pdf('locked.pdf', makePdf(1, { password: 'p' }))]);
     await app.until(`pdfTools.files.length === 3 && pdfTools.files[2].status === 'locked' && pdfTools.files[0].status === 'ready'`, { what: 'three cards' });
+    await app.page.evaluate(() => document.getElementById('pdfPages').scrollIntoView());
     await app.until(`pdfTools.stats.rendered >= 3`);
     await h.sleep(300);
     assert.ok(await app.page.evaluate(`(${noHScroll.replace(/^/, '() => ')})()`), `sideways scroll at ${width}px`);
@@ -251,7 +252,9 @@ if (axePath) {
   test('axe: no serious or critical violation with an opened file, an error and a password prompt on screen (390px)', async (h) => {
     const app = await open(h, { width: 390, height: 844 });
     await add(app, [pdf('ok.pdf', makePdf(4)), pdf('broken.pdf', makeCorrupt()), pdf('locked.pdf', makePdf(1, { password: 'p' }))]);
-    await app.until(`pdfTools.files.length === 3 && pdfTools.files[2].status === 'locked' && pdfTools.stats.rendered >= 4`, { what: 'three cards drawn' });
+    await app.until(`pdfTools.files.length === 3 && pdfTools.files[2].status === 'locked'`, { what: 'three cards' });
+    await app.page.evaluate(() => document.getElementById('pdfPages').scrollIntoView());
+    await app.until(`pdfTools.stats.rendered >= 4`, { what: 'thumbnails drawn' });
     await app.page.addScriptTag({ path: axePath });
     const res = await app.page.evaluate(() => axe.run(document.getElementById('viewPdf'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } }));
     const bad = res.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
