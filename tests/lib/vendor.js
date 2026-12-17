@@ -17,6 +17,8 @@ const LIBS = [
   { re: /pdf-lib/, file: 'pdf-lib.min.js', url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', stub: 'window.PDFLib = undefined;' },
   { re: /browser-image-compression/, stub: 'window.imageCompression = async (f) => f;' },
   { re: /pptxgen/, file: 'pptxgen.min.js', url: 'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.min.js', stub: '/* stubbed in tests */' },
+  { re: /lamejs@1\.2\.1\/lame\.min\.js$/, file: 'lame.min.js', url: 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', stub: '/* stubbed in tests */' },
+  { re: /mp4box@0\.5\.4\/dist\/mp4box\.all\.min\.js$/, file: 'mp4box.all.min.js', url: 'https://cdn.jsdelivr.net/npm/mp4box@0.5.4/dist/mp4box.all.min.js', stub: '/* stubbed in tests */' },
   { re: /mammoth|xlsx|pdf\.min\.js|pdf\.worker/, stub: '/* stubbed in tests */' },
 ];
 
