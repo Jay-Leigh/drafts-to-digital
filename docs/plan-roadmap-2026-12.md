@@ -65,7 +65,7 @@ Rollback: re-import v8 bundle; set the audio switch off; client hides the featur
 Inputs: research note (scratchpad, summarised here). Libraries: @cantoo/pdf-lib 2.11.1 (MIT, jsDelivr only) for writing, pdfjs-dist 6.5.438 for previews; SRI computed at build time. Out of scope: cryptographic or advanced signatures, OCR, text editing, server storage, XFA, Word conversion. Nothing leaves the device.
 
 ### B0. Common rules
-Own page section like Study Studio, no n8n, no new Drive scope. A 1-question in-app poll "what do you do with PDFs?" before P3b/P4 to confirm ranking (research ranking was inferred, no student survey exists).
+Own page section like Study Studio, no n8n, no new Drive scope. No in-app poll (owner decision 17 Dec 2026); the research ranking was inferred (no student survey exists), so build P3 first and let the owner decide P3b/P4 from feedback.
 Memory: soft warning ~50 MB, hard stop ~150 MB; measure on a mid-range Android and an iPhone before fixing the numbers.
 Test PDF set: Afrikaans/isiZulu text, locked file, 80 MB scan, XFA form, 300-page file, rotated pages, phone-camera scan.
 Fallback if the fork regresses: pdf-lib 1.17.1 (cdnjs and jsDelivr).
@@ -76,9 +76,9 @@ PR-2 operations and output: reorder (drag plus move buttons for touch and access
 Gates: the test PDF set passes on desktop Chrome, iPhone Safari, Android Chrome; no network request carries file bytes (assert in a test).
 Adjust if: the fork's bundle misses fontkit or fails on iOS, switch writing to pdf-lib 1.17.1 for P3 (no fonts needed for organise).
 
-### B2. P3b reduce size (1 PR; decision at the poll)
+### B2. P3b reduce size (1 PR; owner decides after P3 feedback)
 Re-render pages to JPEG at chosen quality (low/medium/high) with a live size estimate and a "text becomes pictures" warning; portal limits shown (CPUT 2 MB, UFS 2 MB, DUT 7 MB, Unisa 20 MB; check yearly).
-Adjust if: poll shows low demand, defer. If a phone runs out of memory, process page by page with a progress bar and a page cap.
+Adjust if: little demand after P3, defer. If a phone runs out of memory, process page by page with a progress bar and a page cap.
 
 ### B3. P4 fill and sign (2 PRs; after B1)
 PR-1 fill: AcroForm text, checkbox, radio, dropdown with a Latin font by default; embedded Unicode font only when needed (Tshivenda etc.); regenerate appearances; "type text anywhere" on non-form PDFs; flatten option.
