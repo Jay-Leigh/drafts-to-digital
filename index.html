@@ -227,20 +227,48 @@
     .aud-privacy { font-size: 13px; line-height: 1.45; color: rgba(26,46,28,0.7); margin: 0 0 10px; }
     .aud-field { display: block; margin: 0 0 10px; font-size: 13px; color: rgba(26,46,28,0.65); }
     .aud-field span { display: block; margin-bottom: 3px; }
-    .aud-search { width: 100%; font: inherit; padding: 8px; border: 1px solid rgba(212,201,168,0.8); border-radius: 10px; background: white; color: #1a2e1c; box-sizing: border-box; }
-    .aud-search:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 1px; }
-    /* one select look for the audio view: the closed control matches the app's inputs (the open list stays the system's) */
-    .aud-select { -webkit-appearance: none; appearance: none; width: 100%; min-height: 44px; font: inherit; font-size: 14px; color: #1a2e1c; box-sizing: border-box; padding: 0 38px 0 12px; border: 1px solid rgba(212,201,168,0.8); border-radius: 10px; cursor: pointer;
-      background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%232c5f2d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px 16px; }
-    .aud-select:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 1px; }
-    .aud-inline .aud-select { width: auto; min-height: 36px; border-radius: 999px; padding-left: 12px; }
+    /* ── Shared form controls: ONE source for every select, checkbox, text field and range (the dropdown behaviour is the sthSelect script at the end of the page) ── */
+    .sth-select, .sth-field { font: inherit; font-size: 14px; color: #1a2e1c; box-sizing: border-box; min-height: 44px; border: 1px solid rgba(212,201,168,0.8); border-radius: 10px; background-color: white; }
+    .sth-field { display: block; width: 100%; padding: 8px 12px; }
+    .sth-field::placeholder { color: rgba(26,46,28,0.5); }
+    .sth-select { -webkit-appearance: none; appearance: none; display: block; width: 100%; padding: 0 38px 0 12px; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%232c5f2d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px; }
+    .sth-select:focus-visible, .sth-field:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 1px; }
+    .sth-select:disabled, .sth-field:disabled { opacity: 0.55; cursor: not-allowed; }
+    .sth-check { -webkit-appearance: none; appearance: none; flex: 0 0 auto; display: inline-block; width: 20px; height: 20px; margin: 0; vertical-align: middle; border: 2px solid rgba(44,95,45,0.55); border-radius: 6px; background: white no-repeat center / 14px 14px; cursor: pointer; transition: background-color .12s, border-color .12s; }
+    .sth-check:checked { background-color: #2c5f2d; border-color: #2c5f2d; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E"); }
+    .sth-check:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    .sth-check:disabled { opacity: 0.45; cursor: not-allowed; }
+    .sth-check.studio-sr { width: 1px; height: 1px; border: 0; }
+    .sth-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; cursor: pointer; --sth-fill: 0%; }
+    .sth-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, #2c5f2d var(--sth-fill), rgba(212,201,168,0.75) var(--sth-fill)); }
+    .sth-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #2c5f2d; border: 2px solid white; box-shadow: 0 1px 4px rgba(26,46,28,0.35); }
+    .sth-range::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(212,201,168,0.75); }
+    .sth-range::-moz-range-progress { height: 6px; border-radius: 3px; background: #2c5f2d; }
+    .sth-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #2c5f2d; border: 2px solid white; box-shadow: 0 1px 4px rgba(26,46,28,0.35); }
+    .sth-range:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; border-radius: 8px; }
+    .sth-range:disabled { opacity: 0.5; cursor: not-allowed; }
+    .sth-dd { position: relative; display: block; width: 100%; min-width: 0; }
+    .sth-select-native { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); pointer-events: none; }
+    .sth-list { position: fixed; z-index: 1000; margin: 0; padding: 4px; list-style: none; box-sizing: border-box; background: white; border: 1px solid rgba(212,201,168,0.9); border-radius: 12px; box-shadow: 0 12px 32px rgba(26,46,28,0.22); overflow-y: auto; overscroll-behavior: contain; }
+    .sth-list[hidden] { display: none; }
+    .sth-opt { position: relative; display: flex; align-items: center; min-height: 44px; padding: 8px 12px 8px 34px; border-radius: 8px; font-size: 14px; line-height: 1.3; color: #1a2e1c; cursor: pointer; overflow-wrap: anywhere; }
+    .sth-opt.is-active { background: rgba(44,95,45,0.1); }
+    .sth-opt[aria-selected="true"] { font-weight: 600; }
+    .sth-opt[aria-selected="true"]::before { content: ""; position: absolute; left: 12px; top: 50%; width: 12px; height: 12px; margin-top: -6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c5f2d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") no-repeat center / 12px 12px; }
+    .sth-opt[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+    @media (prefers-reduced-motion: no-preference) { .sth-list { animation: sthListIn .12s ease-out; } }
+    @keyframes sthListIn { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .sth-check { transition: none; } }
+    .aud-inline .sth-dd { display: inline-block; width: auto; }
+    .aud-inline .sth-select { width: auto; border-radius: 999px; }
     .aud-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; background: #fcfbf7; border: 2px dashed rgba(212,201,168,0.9); border-radius: 12px; transition: background .2s, border-color .2s; }
     .aud-drop:hover, .aud-drop.dragover { border-color: #2c5f2d; background: rgba(44,95,45,0.04); }
     .aud-file-name { font-size: 14px; color: #1a2e1c; overflow-wrap: anywhere; min-width: 0; flex: 1 1 140px; }
     .aud-file-name.is-empty { color: rgba(26,46,28,0.72); }
     .aud-card .studio-hint { color: rgba(26,46,28,0.72); }
     .aud-drop-hint { flex: 1 0 100%; margin: 0; font-size: 12.5px; color: rgba(26,46,28,0.72); }
-    .aud-consent input { accent-color: #2c5f2d; } .aud-inline input[type=checkbox] { accent-color: #2c5f2d; width: 18px; height: 18px; }
+    .aud-inline input[type=checkbox] { width: 18px; height: 18px; }
     .aud-consent input:focus-visible, .aud-inline input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
     .aud-label { display: block; margin-bottom: 3px; font-size: 13px; color: rgba(26,46,28,0.65); }
     .aud-hint { margin: 4px 0 0; font-size: 12.5px; color: rgba(26,46,28,0.72); }
@@ -264,9 +292,13 @@
     .aud-rec-meta { font-size: 12px; color: rgba(26,46,28,0.55); margin: 2px 0 0; }
     .aud-speakers { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
     .aud-speakers label { font-size: 12px; color: rgba(26,46,28,0.6); display: flex; flex-direction: column; gap: 2px; }
-    .aud-speakers input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 1px; }
-    .aud-speakers input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid rgba(212,201,168,0.8); border-radius: 8px; width: 150px; max-width: 100%; box-sizing: border-box; }
-    #audPlayer { width: 100%; margin: 4px 0; }
+    .aud-speakers input { width: 150px; max-width: 100%; }
+    #audPlayer { display: none; }
+    .aud-player { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 4px 0 10px; padding: 4px 12px 4px 6px; background: #fcfbf7; border: 1px solid rgba(212,201,168,0.8); border-radius: 12px; }
+    .aud-player[hidden] { display: none; }
+    .aud-player .aud-play { flex: 0 0 auto; width: 44px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; }
+    .aud-player .sth-range { flex: 1 1 auto; width: auto; min-width: 0; }
+    .aud-clock { flex: 0 0 auto; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; color: rgba(26,46,28,0.7); }
     .aud-search { margin: 10px 0; }
     .aud-segs { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; }
     .aud-segs li { content-visibility: auto; contain-intrinsic-size: auto 56px; }
@@ -479,7 +511,7 @@
       font-family: 'Outfit', sans-serif; font-size: 13px; line-height: 1.45;
       color: rgba(26,46,28,0.75); cursor: pointer;
     }
-    .login-consent input { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; accent-color: #2c5f2d; }
+    .login-consent input { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; }
     .login-consent a, .login-links a { color: #2c5f2d; text-decoration: underline; }
     .login-links {
       display: flex; justify-content: center; gap: 18px; margin-top: 16px;
@@ -848,10 +880,10 @@
     .studio-add-drop[aria-busy="true"] { opacity: .6; cursor: progress; }
     .studio-add-search { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 14px; margin-bottom: 10px; font-family: inherit; font-size: 16px; border: 2px solid rgba(212,201,168,0.6); border-radius: 10px; }
     .studio-selectall { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 4px; margin-bottom: 6px; font-size: 13px; color: rgba(26,46,28,0.75); cursor: pointer; }
-    .studio-selectall input { width: 18px; height: 18px; accent-color: #2c5f2d; flex-shrink: 0; }
+    .studio-selectall input { width: 18px; height: 18px; flex-shrink: 0; }
     .studio-check, .studio-field > label.studio-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 14px; font-weight: 600; color: rgba(26,46,28,0.8); cursor: pointer; }
     .studio-ig-opts { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; padding: 0 4px; }
-    .studio-check input { width: 20px; height: 20px; accent-color: #2c5f2d; flex-shrink: 0; }
+    .studio-check input { width: 20px; height: 20px; flex-shrink: 0; }
     .studio-check input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
     .studio-field[hidden] { display: none; }
     .studio-source-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -1038,8 +1070,7 @@
     .studio-sl-list button { display: block; width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 13.5px; line-height: 1.3; text-align: left; color: #1a2e1c; background: none; border: 1px solid transparent; border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
     .studio-sl-list button:hover { background: rgba(44,95,45,0.07); }
     .studio-sl-list button[aria-current="true"] { background: white; border-color: #2c5f2d; font-weight: 600; }
-    .studio-sl-list button:focus-visible, .studio-sl-pick select:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
-    .studio-sl-pick select { width: 100%; min-height: 44px; padding: 0 10px; font: inherit; font-size: 14.5px; color: #1a2e1c; background: white; border: 1px solid rgba(212,201,168,0.9); border-radius: 12px; }
+    .studio-sl-list button:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
     .studio-sl-stage { min-width: 0; touch-action: pan-y; }
     .studio-sl-stage:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 4px; border-radius: 14px; }
     .studio-sl-box { container-type: inline-size; width: 100%; aspect-ratio: 16 / 9; color: #1a2e1c; background: #f5f0e1; border: 1px solid rgba(212,201,168,0.9); border-left: 6px solid #2c5f2d; border-radius: 12px; overflow-wrap: anywhere; }
@@ -1595,11 +1626,7 @@
     .refs-style-row label {
       font-size: 13px; font-weight: 600; color: #1a2e1c;
     }
-    .refs-style-select {
-      padding: 7px 10px; font-family: 'Outfit', sans-serif; font-size: 13px;
-      border: 1px solid rgba(212,201,168,0.6); border-radius: 8px;
-      background: white; cursor: pointer; outline: none;
-    }
+    .refs-style-row .sth-dd { width: auto; min-width: 180px; }
     .refs-source-adders {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
     }
@@ -2604,7 +2631,7 @@
     .pdf-thumb-bar { display: flex; justify-content: space-between; align-items: center; gap: 2px; margin-top: 4px; }
     /* Sizes follow the rest of the app: buttons are btn-secondary-sm (36 px), icon buttons are 32 px with a 14 px glyph; on touch widths every target grows to 44 px but the drawn button stays the same size */
     .pdf-sel { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; cursor: pointer; }
-    .pdf-sel input { width: 18px; height: 18px; margin: 0; accent-color: #2c5f2d; }
+    .pdf-sel input { width: 18px; height: 18px; margin: 0; }
     .pdf-mv { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; color: #2c5f2d; background: transparent; border: 0; cursor: pointer; }
     .pdf-mv::before { content: ''; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; box-sizing: border-box; border: 1px solid #2c5f2d; border-radius: 999px; background: #fff; transition: background 0.15s; }
     .pdf-mv:hover:not(:disabled)::before { background: rgba(44,95,45,0.07); }
@@ -3103,7 +3130,7 @@
         <input type="password" id="loginInput" class="login-input" placeholder="Access code" aria-label="Access code" autofocus />
         <p id="loginError" class="login-error" role="alert" aria-live="assertive">&nbsp;</p>
         <label class="login-consent">
-          <input type="checkbox" id="loginConsent" />
+          <input type="checkbox" id="loginConsent" class="sth-check" />
           <span>I am 18 or older and I accept the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span>
         </label>
         <button type="submit" id="loginBtn"
@@ -3556,7 +3583,7 @@
           <div class="refs-shell">
             <div class="refs-style-row">
               <label for="refsStyleSelect">Citation style</label>
-              <select id="refsStyleSelect" class="refs-style-select">
+              <select id="refsStyleSelect" class="sth-select">
                 <option value="Harvard" selected>Harvard (default)</option>
                 <option value="APA">APA (7th ed.)</option>
                 <option value="MLA">MLA (9th ed.)</option>
@@ -3662,7 +3689,7 @@
                   <button type="button" class="btn-secondary-sm" id="studioAddBtn" aria-haspopup="dialog">+ Add a source</button>
                 </div>
                 <label id="studioSelectAllRow" class="studio-selectall" hidden>
-                  <input type="checkbox" id="studioSelectAll" />
+                  <input type="checkbox" id="studioSelectAll" class="sth-check" />
                   <span id="studioSelectAllLabel">Select all</span>
                 </label>
                 <div id="studioSourceList" class="studio-source-list"></div>
@@ -3722,11 +3749,11 @@
               </div>
               <div class="aud-field">
                 <label for="audLang" class="aud-label">Language</label>
-                <select id="audLang" class="aud-select" aria-describedby="audLangHint"></select>
+                <select id="audLang" class="sth-select" aria-describedby="audLangHint"></select>
                 <p id="audLangHint" class="aud-hint"></p>
               </div>
               <label class="aud-consent">
-                <input type="checkbox" id="audConsent" />
+                <input type="checkbox" id="audConsent" class="sth-check" />
                 <span>I have permission to record this audio and to have it processed, including sending it to Google Gemini for transcription, and the people in it know or have agreed where the law requires.</span>
               </label>
               <p id="audStartMsg" class="aud-msg" role="alert" hidden></p>
@@ -3744,6 +3771,7 @@
               <h3 id="audConfirmTitle">Ready to transcribe</h3>
               <dl id="audConfirmList" class="aud-dl"></dl>
               <p class="studio-hint">Keep this page open. The part being transcribed finishes on the server even if you close it, but the next parts only start when you open the app again. Cancelling does not stop the part in progress; it is still charged.</p>
+              <p class="studio-hint" id="audKeepOpen">Keep this tab open until it says done. If you leave, finished parts are kept on this device and you can resume.</p>
               <p id="audConfirmMsg" class="aud-msg" role="alert" hidden></p>
               <div class="aud-row"><button type="button" id="audGo" class="studio-btn primary">Start transcription</button><button type="button" id="audConfirmCancel" class="btn-secondary-sm is-danger">Delete this recording</button></div>
               <p id="audGoWhy" class="aud-hint" role="status" aria-live="polite" hidden></p>
@@ -3751,6 +3779,7 @@
             <section id="audRun" class="aud-card" aria-labelledby="audRunTitle" hidden>
               <h3 id="audRunTitle">Transcribing</h3>
               <p id="audRunText" class="studio-hint"></p>
+              <p class="studio-hint" id="audRunKeepOpen">Keep this tab open until it says done. If you leave, finished parts are kept on this device and you can resume.</p>
               <div class="aud-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="audRunBar"></i></div>
               <div id="audRunActions" class="aud-row"></div>
             </section>
@@ -3758,17 +3787,22 @@
               <div class="aud-row aud-between"><h3 id="audViewerTitle"></h3><button type="button" id="audViewerClose" class="btn-secondary-sm">Back to list</button></div>
               <div id="audViewerBanners"></div>
               <div id="audSpeakers" class="aud-speakers"></div>
-              <audio id="audPlayer" controls preload="none"></audio>
+              <div id="audBar" class="aud-player" role="group" aria-label="Recording player" hidden>
+                <audio id="audPlayer" preload="none" hidden></audio>
+                <button type="button" id="audPlay" class="btn-secondary-sm aud-play" aria-label="Play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+                <input type="range" id="audSeek" class="sth-range" min="0" max="0" step="0.1" value="0" aria-label="Seek" aria-valuetext="0:00 of 0:00" disabled />
+                <span id="audClock" class="aud-clock" aria-hidden="true">0:00 / 0:00</span>
+              </div>
               <div class="aud-row">
-                <label class="aud-inline">Speed <select id="audRate" class="aud-select"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
-                <label class="aud-inline"><input type="checkbox" id="audExTime" checked /> Timestamps</label>
-                <label class="aud-inline"><input type="checkbox" id="audExLang" /> Language of each line</label>
+                <label class="aud-inline">Speed <select id="audRate" class="sth-select"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
+                <label class="aud-inline"><input type="checkbox" id="audExTime" class="sth-check" checked /> Timestamps</label>
+                <label class="aud-inline"><input type="checkbox" id="audExLang" class="sth-check" /> Language of each line</label>
                 <button type="button" id="audExportTxt" class="btn-secondary-sm">Download text</button>
                 <button type="button" id="audExportMd" class="btn-secondary-sm">Download Markdown</button>
                 <button type="button" id="audExportDocx" class="btn-secondary-sm">Download Word</button>
                 <button type="button" id="audToKb" class="btn-secondary-sm">Send to Knowledge Bay</button>
               </div>
-              <input id="audSearch" class="aud-search" type="search" placeholder="Search this transcript" aria-label="Search this transcript" />
+              <input id="audSearch" class="aud-search sth-field" type="search" placeholder="Search this transcript" aria-label="Search this transcript" />
               <ol id="audSegs" class="aud-segs"></ol>
             </section>
             <section id="audList" class="aud-card" aria-labelledby="audListTitle">
@@ -4203,11 +4237,11 @@
           <div class="studio-seg" id="studioOptLevel"></div>
         </fieldset>
         <div class="studio-field" id="studioShowSourcesField" hidden>
-          <label class="studio-check" for="studioShowSources"><input type="checkbox" id="studioShowSources" checked /><span>Show sources on the picture</span></label>
+          <label class="studio-check" for="studioShowSources"><input type="checkbox" id="studioShowSources" class="sth-check" checked /><span>Show sources on the picture</span></label>
         </div>
         <div class="studio-field">
           <label for="studioLanguage">Language</label>
-          <select id="studioLanguage"></select>
+          <select id="studioLanguage" class="sth-select"></select>
         </div>
         <div class="studio-field">
           <span class="studio-label" id="studioDialogSourcesLabel">Sources</span>
@@ -16210,7 +16244,7 @@
         const tokens = est.tokens ? `${est.approx ? '≈' : ''}${studioFormatTokens(est.tokens)}` : '';
         return `<div class="kb-pick-row studio-source-row${sel ? ' selected' : ''}${dis ? ' disabled' : ''}" data-studio-row="${id}">
           <label class="studio-source-main">
-            <input type="checkbox" class="studio-sr" data-studio-source="${id}"${sel ? ' checked' : ''}${dis ? ' disabled' : ''} />
+            <input type="checkbox" class="studio-sr sth-check" data-studio-source="${id}"${sel ? ' checked' : ''}${dis ? ' disabled' : ''} />
             <span class="kb-pick-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
             <span class="studio-source-text"><span class="studio-source-name">${escapeHtml(it.name)}</span><span class="studio-source-meta${est.state === 'ok' ? '' : ' is-warn'}">${escapeHtml(kindNote)}</span></span>
             <span class="studio-source-tokens">${tokens}</span>
@@ -18122,7 +18156,7 @@
               </details>
             </div>
             <p class="studio-mm-notice" id="studioIgNotice" hidden><span></span><button type="button" aria-label="Dismiss">&times;</button></p>
-            <div class="studio-ig-opts"><label class="studio-check" for="studioIgSources"><input type="checkbox" id="studioIgSources" /><span>Show sources on the picture</span></label></div>
+            <div class="studio-ig-opts"><label class="studio-check" for="studioIgSources"><input type="checkbox" id="studioIgSources" class="sth-check" /><span>Show sources on the picture</span></label></div>
             <div class="studio-ig-stage" id="studioIgStage" role="region" tabindex="0" aria-label="Infographic. On a narrow screen it scrolls sideways. The text version below has the same content as a list."></div>
             <details class="studio-ig-text" id="studioIgText"><summary>Text version</summary><div id="studioIgTextBody"></div></details>
             <p class="studio-mm-foot" id="studioIgFoot"></p>
@@ -18328,7 +18362,7 @@
             <div class="studio-sl-main">
               <ol class="studio-sl-list" id="studioSlList" aria-label="Slides"></ol>
               <div class="studio-sl-col">
-                <div class="studio-sl-pick"><label class="studio-sr" for="studioSlPick">Go to slide</label><select id="studioSlPick"></select></div>
+                <div class="studio-sl-pick"><label class="studio-sr" for="studioSlPick">Go to slide</label><select id="studioSlPick" class="sth-select"></select></div>
                 <div class="studio-sl-stage" id="studioSlStage" tabindex="0" aria-describedby="studioSlKeys">
                   <div class="studio-sl-box" id="studioSlBox" role="group" aria-roledescription="slide"></div>
                 </div>
@@ -21263,7 +21297,7 @@
         for (const sp of this.tx.speakers) {
           const lab = document.createElement('label'), inp = document.createElement('input');
           lab.className = 'aud-inline'; lab.append(`${sp.id}${sp.voice ? ` (${sp.voice})` : ''} `);
-          inp.type = 'text'; inp.maxLength = 40; inp.placeholder = `Speaker ${sp.id}`; inp.value = this.names(rec)[sp.id] || ''; inp.setAttribute('aria-label', `Name for speaker ${sp.id}`);
+          inp.type = 'text'; inp.className = 'sth-field'; inp.maxLength = 40; inp.placeholder = `Speaker ${sp.id}`; inp.value = this.names(rec)[sp.id] || ''; inp.setAttribute('aria-label', `Name for speaker ${sp.id}`);
           inp.addEventListener('change', async () => {
             const names = { ...(rec.speakers || {}) }, v = audioClean(inp.value, 40);
             if (v) names[sp.id] = v; else delete names[sp.id];
@@ -21907,7 +21941,7 @@
         const li = document.createElement('li');
         li.className = 'pdf-thumb'; li.dataset.item = it.id; li.draggable = true;
         const chev = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-        li.innerHTML = `<button type="button" class="pdf-thumb-open"><span class="pdf-thumb-box"></span></button><span class="pdf-thumb-n"></span><span class="pdf-thumb-src"></span><div class="pdf-thumb-bar"><label class="pdf-sel"><input type="checkbox" /></label><button type="button" class="pdf-mv" data-d="-1">${chev('M15 5l-7 7 7 7')}</button><button type="button" class="pdf-mv" data-d="1">${chev('M9 5l7 7-7 7')}</button></div>`;
+        li.innerHTML = `<button type="button" class="pdf-thumb-open"><span class="pdf-thumb-box"></span></button><span class="pdf-thumb-n"></span><span class="pdf-thumb-src"></span><div class="pdf-thumb-bar"><label class="pdf-sel"><input type="checkbox" class="sth-check" /></label><button type="button" class="pdf-mv" data-d="-1">${chev('M15 5l-7 7 7 7')}</button><button type="button" class="pdf-mv" data-d="1">${chev('M9 5l7 7-7 7')}</button></div>`;
         li.querySelector('.pdf-thumb-open').addEventListener('click', () => this.openPreview(it));
         li.querySelector('input').addEventListener('change', (e) => { it.sel = e.target.checked; li.classList.toggle('is-selected', it.sel); this.renderBar(); });
         for (const b of li.querySelectorAll('.pdf-mv')) b.addEventListener('click', () => this.move(it, Number(b.dataset.d)));
@@ -22549,6 +22583,169 @@
 </script>
 <script>
 document.querySelectorAll('#viewHome .mode-card').forEach(a => { const h = a.querySelector('h3'); if (h) { a.title = h.textContent.trim(); a.setAttribute('aria-label', h.textContent.trim()); } });
+</script>
+<script>
+/* Shared form controls (the CSS is the .sth-* block in the page style): the custom dropdown that replaces every native select element, and the recording player bar.
+   The real select element stays in the page (visually hidden) as the source of truth: .value, change events and later option changes keep working. */
+(() => {
+  const SEL_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  const SEL_INDEX = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+  const made = new WeakMap();
+  let uid = 0, openDd = null;
+
+  function enhance(sel) {
+    if (!(sel instanceof HTMLSelectElement) || made.has(sel) || sel.hasAttribute('data-sth-native')) return made.get(sel) || null;
+    const n = ++uid, base = sel.id || `sthsel${n}`;
+    const wrap = document.createElement('div'), btn = document.createElement('button'), label = document.createElement('span');
+    wrap.className = 'sth-dd';
+    btn.type = 'button'; btn.id = `${base}-btn`; btn.className = 'sth-select';
+    btn.setAttribute('role', 'combobox'); btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    btn.appendChild(label);
+    const dby = sel.getAttribute('aria-describedby'); if (dby) btn.setAttribute('aria-describedby', dby);
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.append(btn, sel);
+    sel.classList.add('sth-select-native'); sel.classList.remove('sth-select');
+    sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    let list = null, active = -1, typed = '', typedAt = 0, queued = false;
+    const dd = { sel, btn, wrap, get open() { return !!list && list.isConnected; }, sync, close, openList, place };
+
+    function name() {
+      const own = sel.getAttribute('aria-label'); if (own) return own;
+      const bits = [...new Set([...sel.labels, wrap.closest('label')].filter(Boolean))].map(l => { const c = l.cloneNode(true); c.querySelectorAll('.sth-dd, select').forEach(x => x.remove()); return c.textContent.trim(); }).filter(Boolean);
+      return bits.join(' ');
+    }
+    function opts() { return [...sel.options]; }
+    function sync() {
+      const o = sel.options[SEL_INDEX.get.call(sel)];
+      label.textContent = o ? o.textContent : '\u00a0';
+      btn.disabled = sel.disabled;
+      wrap.hidden = sel.hidden;
+      const nm = name(); if (nm) btn.setAttribute('aria-label', nm);
+      if (dd.open) { render(); place(); }
+    }
+    function queueSync() { if (queued) return; queued = true; queueMicrotask(() => { queued = false; sync(); }); }
+    function render() {
+      const os = opts(), cur = SEL_INDEX.get.call(sel);
+      list.textContent = '';
+      os.forEach((o, i) => {
+        const li = document.createElement('li');
+        li.id = `${base}-o${i}`; li.setAttribute('role', 'option'); li.className = 'sth-opt' + (i === active ? ' is-active' : '');
+        li.setAttribute('aria-selected', i === cur ? 'true' : 'false'); if (o.disabled) li.setAttribute('aria-disabled', 'true');
+        li.textContent = o.textContent; li.dataset.i = String(i);
+        list.appendChild(li);
+      });
+      if (active >= 0 && os[active]) btn.setAttribute('aria-activedescendant', `${base}-o${active}`); else btn.removeAttribute('aria-activedescendant');
+    }
+    function place() {
+      if (!dd.open) return;
+      const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const width = Math.min(Math.max(r.width, 160), vw - 16), left = Math.max(8, Math.min(r.left, vw - width - 8));
+      list.style.width = `${width}px`; list.style.maxHeight = ''; list.style.left = '0px'; list.style.top = '0px';
+      const o0 = list.getBoundingClientRect(); // a transformed ancestor (dialog) moves the fixed origin: measure it
+      const want = Math.min(list.scrollHeight + 2, 288), below = vh - r.bottom - 8, above = r.top - 8;
+      const up = want > below && above > below, h = Math.max(88, Math.min(want, up ? above : below));
+      list.style.maxHeight = `${h}px`;
+      const top = up ? r.top - 4 - Math.min(h, list.scrollHeight + 2) : r.bottom + 4;
+      list.style.left = `${left - o0.left}px`; list.style.top = `${top - o0.top}px`;
+      const a = list.querySelector('.is-active'); if (a) { const t = a.offsetTop, b = t + a.offsetHeight; if (t < list.scrollTop) list.scrollTop = t - 4; else if (b > list.scrollTop + list.clientHeight) list.scrollTop = b - list.clientHeight + 4; }
+    }
+    function setActive(i) {
+      const os = opts(); if (!os.length) return;
+      active = Math.max(0, Math.min(os.length - 1, i));
+      list.querySelectorAll('.is-active').forEach(x => x.classList.remove('is-active'));
+      const el = list.children[active]; if (el) el.classList.add('is-active');
+      btn.setAttribute('aria-activedescendant', `${base}-o${active}`); place();
+    }
+    function step(from, dir) { const os = opts(); for (let i = from + dir; i >= 0 && i < os.length; i += dir) if (!os[i].disabled) return i; return from; }
+    function commit(i) {
+      const os = opts(), o = os[i]; if (!o || o.disabled) return;
+      const changed = SEL_INDEX.get.call(sel) !== i;
+      SEL_INDEX.set.call(sel, i); sync();
+      if (changed) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+    function openList() {
+      if (dd.open || btn.disabled) return;
+      if (openDd && openDd !== dd) openDd.close(false);
+      list = list || document.createElement('ul');
+      list.id = `${base}-list`; list.className = 'sth-list'; list.setAttribute('role', 'listbox'); list.tabIndex = -1;
+      const nm = name(); if (nm) list.setAttribute('aria-label', nm);
+      active = SEL_INDEX.get.call(sel);
+      (btn.closest('[role="dialog"]') || document.body).appendChild(list);
+      btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-controls', list.id);
+      render(); place(); openDd = dd;
+    }
+    function close(refocus = true) {
+      if (!dd.open) return;
+      list.remove(); btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-controls'); btn.removeAttribute('aria-activedescendant');
+      if (openDd === dd) openDd = null;
+      if (refocus) btn.focus({ preventScroll: true });
+    }
+    function type(ch) {
+      const now = Date.now(); typed = (now - typedAt > 700 ? '' : typed) + ch.toLowerCase(); typedAt = now;
+      const os = opts(), from = dd.open ? active : SEL_INDEX.get.call(sel);
+      const start = typed.length === 1 ? from + 1 : from;
+      for (let k = 0; k < os.length; k++) { const i = (start + k) % os.length; if (!os[i].disabled && os[i].textContent.trim().toLowerCase().startsWith(typed)) { if (dd.open) setActive(i); else commit(i); return; } }
+    }
+    btn.addEventListener('click', () => { dd.open ? close() : openList(); });
+    btn.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey) return;
+      const k = e.key, isOpen = dd.open, cur = isOpen ? active : SEL_INDEX.get.call(sel);
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); if (!isOpen) { openList(); return; } setActive(step(active, k === 'ArrowDown' ? 1 : -1)); }
+      else if (k === 'Home' || k === 'End') { e.preventDefault(); if (!isOpen) openList(); setActive(k === 'Home' ? step(-1, 1) : step(opts().length, -1)); }
+      else if (k === 'PageDown' || k === 'PageUp') { if (isOpen) { e.preventDefault(); setActive(cur + (k === 'PageDown' ? 10 : -10)); } }
+      else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (!isOpen) { openList(); return; } commit(active); close(); }
+      else if (k === 'Escape') { if (isOpen) { e.preventDefault(); e.stopPropagation(); close(); } }
+      else if (k === 'Tab') { if (isOpen) { commit(active); close(false); } }
+      else if (k.length === 1 && !e.altKey) { e.preventDefault(); type(k); }
+    }, true);
+    btn.addEventListener('blur', () => { if (dd.open && !wrap.contains(document.activeElement)) close(false); });
+    // keep the keyboard focus on the button while the pointer works the list
+    const hit = (e) => { const li = e.target.closest('.sth-opt'); return li ? Number(li.dataset.i) : -1; };
+    const ensureList = () => { list = document.createElement('ul'); list.addEventListener('mousedown', (e) => e.preventDefault()); list.addEventListener('click', (e) => { const i = hit(e); if (i < 0) return; const o = opts()[i]; if (o && o.disabled) return; commit(i); close(); }); list.addEventListener('mousemove', (e) => { const i = hit(e); if (i >= 0 && i !== active && !opts()[i].disabled) { active = i; list.querySelectorAll('.is-active').forEach(x => x.classList.remove('is-active')); list.children[i].classList.add('is-active'); btn.setAttribute('aria-activedescendant', `${base}-o${i}`); } }); };
+    ensureList();
+    sel.addEventListener('focus', () => btn.focus());          // a label click or a script .focus() lands on the visible control
+    sel.addEventListener('change', queueSync);
+    new MutationObserver(queueSync).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'label', 'selected', 'aria-label'] });
+    // programmatic .value / .selectedIndex sets (the app fills these without events)
+    Object.defineProperty(sel, 'value', { configurable: true, get() { return SEL_VALUE.get.call(this); }, set(v) { SEL_VALUE.set.call(this, v); sync(); } });
+    Object.defineProperty(sel, 'selectedIndex', { configurable: true, get() { return SEL_INDEX.get.call(this); }, set(v) { SEL_INDEX.set.call(this, v); sync(); } });
+    made.set(sel, dd);
+    sync();
+    return dd;
+  }
+  function reposition() { if (openDd) openDd.place(); }
+  document.addEventListener('pointerdown', (e) => { if (openDd && !openDd.wrap.contains(e.target) && !(e.target.closest && e.target.closest('.sth-list'))) openDd.close(false); }, true);
+  window.addEventListener('resize', reposition);
+  document.addEventListener('scroll', (e) => { if (openDd && !(e.target.closest && e.target.closest('.sth-list'))) reposition(); }, true);
+  function scan(root) { (root.matches && root.matches('select') ? [root] : []).concat([...(root.querySelectorAll ? root.querySelectorAll('select') : [])]).forEach(enhance); }
+  scan(document);
+  new MutationObserver((ms) => { for (const m of ms) for (const nd of m.addedNodes) if (nd.nodeType === 1) scan(nd); }).observe(document.body, { childList: true, subtree: true });
+  window.sthSelect = { enhance, sync: (sel) => { const d = made.get(sel); if (d) d.sync(); }, button: (sel) => (made.get(sel) || {}).btn || null, instance: (sel) => made.get(sel) || null };
+
+  // ── recording player bar: the <audio id="audPlayer"> (no controls) is the engine ──
+  const a = document.getElementById('audPlayer'), bar = document.getElementById('audBar'), play = document.getElementById('audPlay'), seek = document.getElementById('audSeek'), clock = document.getElementById('audClock');
+  if (a && bar && play && seek && clock) {
+    const fmt = (s) => { s = Math.max(0, Math.floor(Number.isFinite(s) ? s : 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+    const ICON_PLAY = play.innerHTML, ICON_PAUSE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+    let scrubbing = false;
+    const dur = () => (Number.isFinite(a.duration) && a.duration > 0 ? a.duration : 0);
+    function paint() {
+      bar.hidden = a.hidden;
+      const d = dur(), c = a.src ? a.currentTime || 0 : 0, playing = !!a.src && !a.paused && !a.ended;
+      seek.disabled = !d; seek.max = String(d || 0);
+      if (!scrubbing) seek.value = String(Math.min(c, d || 0));
+      seek.style.setProperty('--sth-fill', d ? `${Math.min(100, (Number(seek.value) / d) * 100)}%` : '0%');
+      const txt = `${fmt(Number(seek.value))} of ${fmt(d)}`;
+      seek.setAttribute('aria-valuetext', txt); clock.textContent = `${fmt(Number(seek.value))} / ${fmt(d)}`;
+      play.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; play.setAttribute('aria-label', playing ? 'Pause' : 'Play'); play.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    }
+    ['loadedmetadata', 'durationchange', 'timeupdate', 'play', 'playing', 'pause', 'ended', 'emptied', 'seeked', 'abort'].forEach(ev => a.addEventListener(ev, paint));
+    new MutationObserver(paint).observe(a, { attributes: true, attributeFilter: ['hidden', 'src'] });
+    play.addEventListener('click', () => { if (!a.src) return; if (a.paused || a.ended) a.play().catch(() => {}); else a.pause(); });
+    seek.addEventListener('input', () => { scrubbing = true; if (a.src) a.currentTime = Number(seek.value) || 0; paint(); scrubbing = false; });
+    paint();
+  }
+})();
 </script>
 </body>
 </html>
