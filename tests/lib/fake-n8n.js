@@ -312,7 +312,7 @@ class FakeN8n {
       const nonce = list[0] && list[0].nonce;
       if (list.length !== 1 || typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(nonce)) return send(200, { ok: false, error: { code: 'STH-INPUT-400' } });
       const x = mine[0];
-      if (!x) return send(200, { ok: false, error: { code: 'STH-JOB-404' } });
+      if (!x || x.mode === 'audio_transcribe') return send(200, { ok: false, error: { code: 'STH-JOB-404' } }); // job9-claim.lua: audio is never claimed, in every state
       if (x.state !== 'succeeded' || x.cancelled) return send(200, { ok: true, id: x.id, state: x.cancelled ? 'cancelled' : x.state });
       if (x.claim && x.claim.nonce !== nonce && this.now() - x.claim.at < this.claimLeaseMs) return send(200, { ok: false, error: { code: 'STH-JOB-409', retryable: false, reason: 'claimed' } });
       x.claim = { nonce, at: this.now() };
