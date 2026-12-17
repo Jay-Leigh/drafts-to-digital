@@ -12,6 +12,7 @@ Files (in the `n8n/` folder of the repo):
 | `sth-workflow-v6-quiz.json` | Import INSTEAD of v5 (step 21) for Study Studio quiz (also as a background job). It is v5 plus the `studio_quiz` mode; never import both. |
 | `sth-workflow-v7-bundle.json` | Import INSTEAD of v6 (step 22) for the Study Studio infographic and slides, transcribe / template / reviewer as background jobs, and big runs in parts. It is v6 plus those modes and the version gate; never import both. Keep it: it is the rollback copy of v8. |
 | `sth-workflow-v8-bundle.json` | Import INSTEAD of v7 (step 23) for token renewal (stay signed in up to 30 days), the access-code epoch `auth:ep`, and picking up a background result on another device. It is v7 plus those things; never import both. |
+| `sth-workflow-v9-bundle.json` | Import INSTEAD of v8 (step 24) for audio transcription on the server (`audio_transcribe` jobs, `audiobudget`, `hello` v9). It is v8 plus the audio nodes; never import both. Keep v8 as the rollback copy. |
 
 Tested against n8n 2.29.7 (the version you run). Nothing below needs n8n server environment variables.
 
@@ -816,3 +817,174 @@ for %P in (student-tools-v2 student-tools-auth sth-job-start sth-job student-too
 **Limits you should know:** a renewal is one Upstash EVAL (one request); the app renews about once a day per open browser, so a few hundred active browsers mean a few hundred requests a day, well below the 2000 an hour breaker. A claim replaces the `result` call one for one (one Upstash request). The 30-day cap counts from the last time the access code was typed, never from a renewal; a stolen token can therefore be renewed for at most 30 days after the code was entered, or until you bump the epoch (then at most 7 more days) or rotate the JWT secret (at once).
 
 **If something goes wrong:** rollback as above. If real users are locked out of renewals (`STH-AUTH-503` everywhere), look at `GET auth:ep` (a hand-typed value makes it 503), at Upstash (down = fail closed) and at `GET auth:rn:<yyyymmddhh>` (above 2000 = the breaker); sign-in itself keeps working in all those cases except an invalid `auth:ep`.
+
+## 24. Audio transcription (server side): import v9 INSTEAD of v8
+
+`sth-workflow-v9-bundle.json` = v8 + one background mode, `audio_transcribe` (one 20-minute piece of a recording = one job), one new job operation `audiobudget`, and `hello` answering `"v":9` with `caps.audio`. It replaces v8: import v9 in place of v8, never both. 226 nodes in all (v8 had 211). The answers of every v8 path stay as they were. Keep `sth-workflow-v8-bundle.json`: it is the rollback copy. The webhook paths do not change (no sixth webhook) and the shipped file keeps both app origins (`https://jay-leigh.github.io` and `https://studenttools.jelliapps.com`) on all five webhook nodes.
+
+Sources of the facts below: `docs/design-audio-v9-server.md`, `docs/review-audio-v9-s3.md`, `docs/findings-n8n-local-audio.md`. Tags: **checked** = shown by a test or a read of the code in the repo; **not checked** = nobody has seen it on your real Cloud Run / Upstash yet (it is exactly what these steps are for). Test 24.4 and the credential check 24.5 are mandatory; do not skip to 24.6.
+
+**What it does for you, in plain words**
+
+- The app cuts a recording into pieces of about 20 minutes and sends them one at a time. Each piece costs one Gemini call. Only ONE audio piece runs at once (`cfg:audio_max_running`, default 1, you may set 2). The audio slot also counts as one of the 2 bulk slots and one of the 4 job slots.
+- Money: before a piece starts, the server reserves its worst-case cost on a ledger (`aud:rvz`) and releases it when the piece ends. The day total (`usage:<day>`) plus live reservations may not pass `cfg:daily_units` x `cfg:bulk_ratio` (default 0.6). **If `cfg:daily_units` is not set, audio refuses everything** (fail closed, reason `budget`). That is the reason for 24.0.
+- Each sign-in may use 14,400 seconds (4 hours) of audio a day (`cfg:audio_sid_seconds` changes it). Refused or failed-before-Gemini pieces give their seconds back.
+- The workflow does not store the audio itself, but the uploaded file is on the server's disk until n8n's clean-up tick (see 24.8). The results wait on Upstash up to 24 hours. Do not write "audio is not kept" anywhere until 24.8 is done and the result is recorded.
+
+### 24.0 Before you touch anything
+
+1. **No job may be running** (a restart loses running jobs; the app starts them again, but pick a quiet moment). Check in the Upstash CLI: `ZCARD sth:jobs:run:bulk` and `ZCARD sth:jobs:run:audio` should both be `0` (`ZCARD sth:jobs:run:audio` returns 0 even if the key does not exist yet).
+2. **Read the daily ceiling FIRST:**
+
+```
+GET cfg:daily_units
+KEYS usage:*
+GET usage:YYYYMMDD            (replace with today's UTC date, and look at the other days that KEYS shows)
+```
+- If `GET cfg:daily_units` shows a number: audio is allowed up to 0.6 of it (minus what is used). Check that the room is big enough: **one 20-minute piece reserves up to 270,000 units** (the heaviest case). The ceiling x ratio must therefore be at least 270,000, otherwise the budget reply says `r_gt_ceiling` and nothing is ever admitted. As a guide, a ceiling of 20,000,000 gives 12,000,000 for bulk work (about 40 pieces in flight-cost terms; real pieces cost far less than the reserve). The e2e used 3,100,000 (bulk 1,860,000).
+- If it shows `(nil)` (no ceiling today): audio will refuse everything until you set one. **Setting it ALSO puts a daily ceiling on the tutor, Study Studio and J4 (transcribe / template / reviewer), which have no ceiling today.** Look at recent `usage:<day>` values first and choose a ceiling clearly above your busiest normal day (units = prompt tokens + 4 x output and thinking tokens), then add the audio room on top. `SET cfg:daily_units <number>` takes effect at the next request; `DEL cfg:daily_units` removes it again (audio then refuses). If you are not ready to put a ceiling on the existing features, stop here: audio cannot go live without it (a design decision, not a bug).
+3. **Set the kill switch to a known value before the import: exactly `1` (off) or exactly `0` (on), nothing else:**
+
+```
+SET cfg:audio_off 1           (recommended while you test: audio refuses, everything else is untouched)
+GET cfg:audio_off
+```
+Expect `"1"`. A value like `true`, `yes` or `off` counts as OFF too (anything that is not `0` after trimming spaces is off), but type exactly `1` or `0` so you always know. Switching it to `0` is the very last thing in 24.6.
+4. Back up as in step 1 and keep `sth-workflow-v8-bundle.json` as the rollback file.
+
+### 24.1 Read-only look at Cloud Run (do this BEFORE the import; it changes nothing)
+
+Why: an audio piece arrives as a file of up to about 7.5 MB, n8n writes it to its temporary folder BEFORE it checks the token (measured on a local n8n 2.29.7: a request with a garbage token is answered 403 after the body was written, and the file stays), and on Cloud Run the disk can be RAM. So the memory limit, how many requests one instance takes at once and how many instances may exist are the real fence. These are facts about your project that nobody on the build side could see (**not checked**).
+
+```
+gcloud run services describe YOUR-N8N-SERVICE --region africa-south1 --project drafts-to-digital --format=yaml
+```
+(The project is the one that holds the n8n service; `YOUR-N8N-SERVICE` is its service name. Only reading. If your account cannot see it, send this section to whoever can, or read the same values in the Cloud Run page of the console: Service > Revisions > the latest revision.) Write down these answers and what each means:
+
+| Look for | Good | If it differs |
+|---|---|---|
+| `NODE_ENV` under `env` | `production` | If missing or something else: a failed request returns a long error with server file paths. Ask for it to be set in the revision (a change: do it only as a deliberate step, not part of this runbook). |
+| memory limit (`resources.limits.memory`) | 2 GiB or more | Under 1 GiB: the first real piece (4.8 MB file, plus the same again as base64 in the Gemini request) can push the instance out of memory. Do the load test in 24.6 with the Cloud Run memory graph open and keep audio off (`cfg:audio_off` 1) if it climbs above about 70%. |
+| `containerConcurrency` | a low number (5 or less is best; one audio piece at a time is already enforced, but upload bodies are not counted by that) | A high value (80 is Cloud Run's default) lets many uploads land on ONE instance; that is the memory risk. |
+| `autoscaling.maxScale` ("max instances") | a fixed small number | Unlimited means an outsider can fill many instances; a cap bounds the damage. |
+| CPU allocation (`run.googleapis.com/cpu-throttling`) | `false` ("CPU always allocated") for a service that runs jobs after the answer is sent | `true` ("only during requests"): background jobs can be starved, and the clean-up tick in 24.8 may never fire. Raising this is a billing change; decide it knowingly. **Not checked** whether this is already true for v7/v8 jobs; they work today, so it is probably fine. |
+| `minScale` | any | Only matters for cold starts. |
+| `volumes` / `volumeMounts` | nothing mounted under `/home/node/.n8n` | If a persistent volume is mounted there, orphaned audio files are kept for as long as the volume lives: tell me before release, the privacy wording depends on it. |
+| `/tmp` is memory or disk? | Cloud Run's normal in-memory file system: a file in `/tmp` uses your memory limit. Cloud Run documents its file system as in-memory (taken from its documentation; **not checked** on your instance) | Then every orphaned audio file takes memory until the instance is replaced: see 24.8. |
+
+**DO NOT set `N8N_FORMDATA_FILE_SIZE_MAX=8` (or 10).** It is tempting (an earlier design note suggested it) and it is wrong, for two reasons: (1) the app sends whole scanned PDFs up to 50 MB and files from Google Drive up to 15 MiB; a value under 50 MiB turns every one of those uploads into an HTTP 500 for everybody. (2) It limits the size of ONE file, not how many are left behind, so it does not stop the leak. If you ever set it at all, the value must be at least the biggest live upload: 50 MiB (52428800 bytes); that protects nothing against the leak, so there is no reason to. The real controls are the ones in the table above: a memory limit, low concurrency, a cap on instances, and (best, not built) a front gate that checks the token before the body is read (Cloud Run ingress / API Gateway / Cloud Armor body-size limit). Nothing in this runbook needs n8n environment variables.
+
+### 24.2 Import
+
+1. Step 1 (back up) is done in 24.0. 2. Import `sth-workflow-v9-bundle.json` in place (step 4), when no job is running.
+3. Credentials (step 5), a red triangle means not selected:
+   - `STH JWT` on the same six nodes as step 23: `Student Hub Endpoint (JWT)`, `Job Start Endpoint`, `Job Endpoint`, `Renew Endpoint`, `Auth Sign JWT`, `Renew Sign JWT`.
+   - **`Gemini API Key` on `Audio - Call Gemini` AND on `Audio - Mark Gemini`** (both are new HTTP nodes with a header credential; if `Audio - Call Gemini` has no credential every piece fails, see 24.5).
+   - `Upstash Redis REST` on `Audio - Alarm Once` and `Audio - Budget Read`, and on every other Redis node as in step 23. Nothing new to create in Upstash.
+   - Everything of step 22 and 23 that was selected stays as before.
+4. **Dual origin kept.** The shipped bundle already allows both app origins on all five webhook nodes; you do not edit them. After the import run the preflight loop of step 23 ("Moving to a custom domain") and expect `204` with the matching `Access-Control-Allow-Origin` on all five paths, for `https://studenttools.jelliapps.com` (and for `https://jay-leigh.github.io` while it is still in use). If one path does not answer `204`, the origin was lost: re-import the file, do not edit nodes.
+5. Settings (6 and 6b): Do not save for successful and failed executions, error workflow = this workflow, `Timeout Workflow` 720 seconds. 6. Publish (step 7).
+
+Keep `cfg:audio_off` at `1` until 24.6.
+
+### 24.3 Hello and the budget reply (free, no Gemini)
+
+(`%N8N%`, `%ORIGIN%`, `%TOKEN%` as in step 8; get a fresh `%TOKEN%` with 8.2.)
+
+```
+curl.exe -s -X POST "%N8N%/webhook/sth-job" -H "Content-Type: application/json" -H "Authorization: Bearer %TOKEN%" --data-binary "{\"v\":1,\"op\":\"status\",\"jobs\":[]}"
+```
+Expect the answer of 23.1 with `"v":9`, `"audio_transcribe"` in `modes`, and inside `caps` an `"audio":{"maxSeconds":10800,"chunkMaxSeconds":1872,"chunkMaxFrames":52000,"chunkMaxBytes":7488000,...}` block. `"v":8` means v8 is still live (the import did not publish); a `hello` with no `audio` means an old v9 build.
+
+```
+curl.exe -s -X POST "%N8N%/webhook/sth-job" -H "Content-Type: application/json" -H "Authorization: Bearer %TOKEN%" --data-binary "{\"v\":1,\"op\":\"audiobudget\",\"jobs\":[]}"
+```
+Expect, with `cfg:audio_off` = `1`: `{"ok":true,"v":9,"audioOn":false,"audioFree":false,"reason":"off",...}`. With `cfg:audio_off` = `0` and `cfg:daily_units` set high enough: `"audioOn":true,"audioFree":true`, `audioSidSecondsLeft` 14400, `bulkRemaining` a number. Other reasons: `budget` (no `cfg:daily_units`, `cfg:bulk_ratio` 0, or today's room is used up), `r_gt_ceiling` (ceiling x ratio under 270,000: raise the ceiling or ratio), `running` (a piece is running now: `audioOn` stays true, wait). If Upstash does not answer the numbers are `null` and `audioOn` is true (this reply is for display only; the real decision is made when a piece is created).
+
+### 24.4 Forged-token test (mandatory, as 23.5; no Gemini, no money)
+
+The audio path takes a per-sign-in id (`sid`) out of the token and keeps the 4 hour day counter under it, so a forged token must be refused and a token with a made-up `sid` must not reach the budget of a real sign-in.
+
+1. A token signed with a WRONG secret. Use the PowerShell lines of 8.6 with a different `$secret` (for example `'not-the-secret'`) and the payload `{"sub":"sth","sid":"11111111-2222-4333-8444-555555555555","ac":"sth","v":2,"jti":"x","iat":<now>,"exp":<now+3600>,"auth_time":<now>,"ep":0}`. Send it to `audiobudget` as `%TOKEN%`: expect `HTTP 403` (use `curl.exe -i`), body `invalid signature` (**exact wording not checked**; the status 403 is what counts). Also with no `Authorization` header: `HTTP 401`, body `No token provided`.
+2. A token signed with the REAL secret (8.6 / 23.5 lines) and the same made-up `sid` (for example `11111111-2222-4333-8444-555555555555`; this is what 23.5 does): `audiobudget` answers `ok:true` with `audioSidSecondsLeft` 14400 (its own fresh counter). A forged token with the right secret is, by design, indistinguishable from a real one; that is why the JWT secret is the thing to protect (rotate it, step 2, if it leaks).
+3. A token without a `sid` (v1 claims: `{"sub":"sth","exp":...}` as in 8.6): `audiobudget` answers `ok:true` (display only) but creating an audio piece with it is refused (`STH-INPUT-400` reason `sid`); you need not test the create here, 24.6 shows a real one works.
+
+If step 1 does not give 403, STOP: do not go on; roll back (24.7).
+
+### 24.5 Credential check (mandatory, before any real piece)
+
+Why: a missing or wrong `Gemini API Key` on `Audio - Call Gemini` costs nothing (the server records "no call was made") but makes EVERY piece fail, and a refused piece never reaches Gemini, so a refusal does not prove the credential. You need one tiny real call.
+
+1. Set `SET cfg:audio_off 0`. Make sure `cfg:daily_units` is set (24.0).
+2. Note today's usage: `GET usage:YYYYMMDD` (nil is fine).
+3. In the app (private preview, see 24.9, on `https://studenttools.jelliapps.com`) transcribe the SHORTEST recording you can make: about 10 to 20 seconds of speech (say a sentence). **Not checked:** the app's minimum length; if it refuses a very short file use 30 to 60 seconds. This sends one real piece and costs a fraction of a cent. (A hand-made curl upload is possible but needs an MP3 in the exact app format; use the app.)
+4. Expect the transcript to come back within a minute. Then `GET usage:YYYYMMDD` again: it must have GROWN (a few hundred to a few thousand units).
+5. If it fails: look at the error in the app and at the job in n8n (Executions list is not saved by design; use the error mail). `STH-AI-500` reason `nocall` and `usage` unchanged = Gemini was never called: the credential is not selected on `Audio - Call Gemini` / `Audio - Mark Gemini`, or the key is wrong. Fix in n8n (step 5), re-publish, repeat 24.5. `STH-AI-403` = Google refused the key (check the Gemini key and project, step 5 of this runbook). `STH-AUD-409 running` = a piece is still held: wait up to 280 seconds. Put `cfg:audio_off` back to `1` if you cannot fix it right now.
+
+### 24.6 One real minute, one refusal, one cancel
+
+Do these in the app (private preview, 24.9) with `cfg:audio_off` = `0`. Keep the Upstash CLI open.
+
+1. **One real 1-minute chunk.** Transcribe a real recording of about 1 minute (a lecture clip you own). Expect a transcript with speaker labels, in the language you picked. Check in Upstash right afterwards: `ZCARD sth:jobs:run:audio` = `0`, `ZRANGE aud:rvz 0 -1` empty (the reservation is released), `GET usage:YYYYMMDD` grew, and `KEYS aud:sid:*` shows one counter (`GET` of it = seconds used; it expires by itself). Watch the Cloud Run memory graph once during this (24.1). Check the Gemini bill line of that day later: the units should be small (a minute of audio is on the order of 2,000 audio tokens, **not checked** on your account).
+2. **One refusal.** Prove the refusal path costs nothing. With curl, send a text file as if it were audio (replace the id and key as in step 19: `%JID%` `%JKEY%`; and `%PAYLOAD%` as one line of JSON, copy this one):
+
+```
+echo hello > notaudio.mp3
+curl.exe -s -X POST "%N8N%/webhook/sth-job-start" -H "Authorization: Bearer %TOKEN%" -F "payload={\"mode\":\"audio_transcribe\",\"v\":3,\"audio\":{\"recId\":\"r1\",\"k\":1,\"n\":1,\"split\":false,\"startSec\":0,\"lenSec\":60,\"leadSec\":0,\"tailSec\":0,\"lang\":\"en\",\"consent\":true},\"speakersSoFar\":[],\"tail\":[]}" -F "job={\"v\":1,\"op\":\"create\",\"id\":\"%JID%\",\"key\":\"%JKEY%\",\"attempt\":1,\"mode\":\"audio_transcribe\",\"bulk\":true,\"audio\":{\"sec\":60}}" -F "audio=@notaudio.mp3;type=audio/mpeg"
+curl.exe -s -X POST "%N8N%/webhook/sth-job" -H "Content-Type: application/json" -H "Authorization: Bearer %TOKEN%" --data-binary "{\"v\":1,\"op\":\"status\",\"jobs\":[{\"id\":\"%JID%\",\"key\":\"%JKEY%\"}]}"
+```
+Expect the first to answer with an accepted job, and the status (after a few seconds) `"state":"failed"` with `"code":"STH-AUD-413"` and a `reason` (for a text file: a reason from the walker such as `walk`/`frame`, **exact word not checked**; the point is `STH-AUD-413`, no Gemini call). `GET usage:YYYYMMDD` must be UNCHANGED by this test and `GET aud:sid:<your sid>:<day>` must not have grown. (cmd.exe may quote `-F` oddly; if it does, do this test with the app instead by choosing a corrupt file. **The curl lines are written from the code and the local e2e, not run on Windows by me.**) Delete the job afterwards with `ack` as in 22.7.
+3. **One cancel.** Start a 1-minute transcription in the app and press Cancel while it says it is working. Expect it to stop in the app. **Then the next piece waits:** for up to 280 seconds (until the cancelled Google call returns or times out) a new piece is answered `STH-AUD-409` reason `running`, and the app shows a wait and tries again by itself. **That is intended** (a cancelled call still runs and still holds its memory, so it keeps the slot; this closed a way to start many at once). After at most 280 seconds the next one starts. Check `ZCARD sth:jobs:run:audio` returns to `0` and `ZRANGE aud:rvz 0 -1` empties by itself (at the latest at the deadline plus one minute).
+4. Leave `cfg:audio_off` at `0` only if you want the feature to work for your own preview. For everybody else the app stays invisible until 24.9, so `0` is safe while the app switch is off.
+
+### 24.7 Kill switch and rollback
+
+- **Stop audio now, nothing else touched:** `SET cfg:audio_off 1` (exactly that). New pieces are refused with `STH-AUD-503` reason `off` (the app treats it as a wait); the budget reply says `reason:"off"`; the other modes keep running; a piece already running finishes. Back on: `SET cfg:audio_off 0`. `SET cfg:jobs_max_running 0` also stops audio, but it stops EVERY background job (tutor, Studio too): use it only in an emergency. `SET cfg:bulk_ratio 0` holds back audio AND J4 (transcribe / template / reviewer) but not the tutor or single Studio aids.
+- **Roll back to v8:** import `sth-workflow-v8-bundle.json` again (step 13; re-select `STH JWT` on the six nodes of step 23). The `hello` then answers `"v":8` with no `audio`, so the app hides the audio view by itself (it needs `v` 9) and an app already installed behaves as before. Keys `aud:*` and `sth:jobx:*` are ignored by v8 and expire by themselves (the day counters in 2 to 3 days; nothing to clean); a result written for a v9 piece expires after 24 hours. No app import is needed. Pieces running at the moment of the import are lost and the app starts them again after v9 returns.
+- Tokens, the `auth:ep` epoch and renewals are not touched by v9 or by the rollback. Do NOT `DEL auth:ep` at any time. Rotate the access code ONLY with the combined EVAL of step 3. Upstash eviction must stay OFF (step 23, rule 3): `aud:rvz` and the counters are keys without a long life, and an eviction policy would delete them first and could let the reservation ledger forget a running piece.
+
+### 24.8 The temporary folder and orphan files (do this twice: after the first real pieces, and after every deploy of n8n)
+
+What was measured on a local n8n 2.29.7 (`docs/findings-n8n-local-audio.md`; **not checked** on your Cloud Run):
+
+- After a normal job the audio file is not gone when the answer is sent. n8n deletes it at its next clean-up tick, about every 15 minutes (13 to 14.5 minutes measured). So audio sits on the server's disk for up to about 15 minutes after a piece ends.
+- If the n8n process is killed in the middle of a piece (`kill -9`, an instance replaced, an out-of-memory restart) the file is **never** cleaned by n8n on the same disk (nothing removed it in 28 minutes). On Cloud Run a replaced instance has a fresh disk, so that orphan disappears with the instance; an instance that keeps living (a restart inside the same container) keeps it. The setting `N8N_BINARY_DATA_TTL` does nothing.
+- An outsider with a bad token still makes n8n write the uploaded body to the temp folder and leave it (24.1). So the folder can also grow without any real use.
+
+What you do:
+
+1. After the 24.6 pieces, wait 20 minutes, then look at the size of n8n's temporary files. You need a shell on the n8n container (Cloud Run does not give one by default; **not checked** how you reach it: if you cannot, use the Cloud Run memory graph: a flat line after the 20 minutes is the evidence, a staircase that never comes down means orphans). If you do have a shell: `du -sh /tmp ~/.n8n/binaryData 2>/dev/null` and `ls -la /tmp | head` (look for many files of several MB). Expect a few MB at most.
+2. Do the same after every n8n deploy or restart, and once a week at the start. Orphans that do not go away: they die with the instance; to force that, deploy a new revision of the service (a change: your decision) when the folder is large and no job is running.
+3. **Never test audio by pasting real recordings into the n8n editor** (Execute workflow / Test URL). Executions started there keep their data in the editor and in the database, and the privacy text says the server does not keep your audio. Test only through the app and the curl commands above.
+4. The privacy sentence "audio is not kept" stays UNWRITTEN until the folder check above has been done and the result written down here. The wording on privacy.html says only what is true (a temporary copy, deleted automatically, normally within about 15 minutes; a crash can leave it until the instance is replaced).
+
+### 24.9 Showing the audio view and the release checklist
+
+**Private preview (you only, today).** The audio view is invisible unless the server answers `v` 9 AND a switch is on. For yourself, in the browser (on `https://studenttools.jelliapps.com`), open the console (F12) and run: `localStorage.setItem('sth_flag_audio','1')`, then reload; remove it with `localStorage.removeItem('sth_flag_audio')`. It lives only in that browser. **Not checked** here: the exact place where the view shows up in the navigation (look for the new audio entry in the menu or on Home).
+
+**Release for everybody.** One line in `index.html`: `const AUDIO_RELEASE_MS = 0;` is changed to the release date as milliseconds since 1970 (UTC; the release PR sets it; it only counts on the app domain `studenttools.jelliapps.com`). Before that PR is merged and the line is set, all of this must be done:
+
+1. Server: steps 24.0 to 24.8 passed on the real service; `cfg:daily_units` chosen knowingly (24.0); `cfg:audio_off` = `0`; load test below done once.
+2. **Terms version:** bump `TERMS_VERSION` in `index.html` (today `2026-12-10`) to the release date, in the same PR as privacy and terms, because everybody must accept again. **The 14-day notice rule applies to future changes** (see CLAUDE.md); decide whether you waive it as you did on 26 and 27 November, and write the decision in the PR.
+3. **Effective dates** on `privacy.html` and `terms.html` set to the release date.
+4. **Remove every `VERIFY` and `OWNER` marker** (HTML comments) in `privacy.html` and `terms.html` only after each fact is true: the n8n temporary-file facts (24.8), payload carries no file name, no audio entry in `sth-jobs-v1.json`, counter lifetime and name (the design says 2 days), the final list of pinned libraries. `docs/legal-audio-p1-applied.md` lists each marker. The legal test (`tests/suites/07-legal.js`) warns while they are present.
+5. **Outside legal check of the recording-law sentence** (the `OWNER` marker in privacy `#audio` and terms section 7): a South African lawyer reads it before the release; it is drafted without citing statutes.
+6. **Rename the menu entry/label "Transcribe" to "Handwriting transcription"** (the existing feature turns pages of handwriting into text; "Transcribe" would clash with audio transcription): in the navigation, the Home card and the mode titles in `index.html` (about lines 3023 to 3025, 3168 and 4141 today), in the "Results from Transcribe, Template and Reviewer" empty-state text (about 4950), and anywhere privacy/terms say "Transcribe". Not part of the server import.
+7. Load test once, in the app, with `cfg:audio_off` = `0`: start a 3-hour recording (9 pieces) and at the same time a handwriting transcription of about 20 pages and a tutor question. Expect: pieces go one after the other, the tutor answers at once, the handwriting batches run at most 2 at a time (the audio slot is one of those 2), every answer arrives. Watch Cloud Run memory (must stay clearly under its limit, no restart). If it climbs, keep `cfg:audio_max_running` at 1 and `SET cfg:jobs_max_running 2`. Raising `cfg:audio_max_running` to 2 is allowed (range 1 to 2) only after this test passes.
+8. Then, and only then, merge the release PR.
+
+**Keys for audio** (all optional; nothing to import, they act on the next request):
+
+```
+SET cfg:audio_off 1                 (off; exactly 1 or 0)
+SET cfg:audio_max_running 2         (1 to 2; default 1)
+SET cfg:audio_sid_seconds 7200      (seconds per sign-in per day; default 14400)
+SET cfg:bulk_ratio 0.5              (as step 22; applies to audio too; 0 = no bulk work)
+```
+Written by the workflow: `aud:rvz` (live reservations), `aud:sid:<sid>:<day>` (seconds used, about 2 days), `aud:alarm:<model>:<day>` (one error mail a day per unknown model name, instead of one per piece), `sth:jobs:run:audio` (the running audio jobs), `sth:jobx:<execution>` (links one run to its job; short life).
+
+**Error codes that are new** (HTTP 200, `{"ok":false,"error":{...}}`; as a job: the stored failure): `STH-AUD-413` (the piece was refused before Gemini; the `reason` says why: empty, fields, mismatch, window and so on; never retryable), `STH-AUD-409` reason `running` (the audio slot is held, wait up to 280 seconds: after a cancel this is normal), `STH-QUOTA-430` reason `audio` (the day room is used up or `cfg:daily_units` is unset), `STH-AUD-503` reason `off` (`cfg:audio_off` or `cfg:jobs_max_running` 0), `STH-AUD-429` (this sign-in used its seconds for the day), `STH-INPUT-400` reasons `sid` and `sec` (a token without `sid`, or a bad seconds value). From Gemini: `STH-AI-451` (content blocked, billed at the usage), `STH-AI-452` (stopped for another reason; **not retried** by decision: tell me if you want it retried), `STH-AI-504` (time-out at 280 s, billed at the reserve, retryable), `STH-AI-500` reason `nocall` (no call was made: look at the credential), `STH-AI-403`.
+
+**Limits you should know:** a piece is up to 1,872 seconds and 7,488,000 bytes; one recording is up to 3 hours; a lost attempt (a restart in the middle) is charged at the retry, not forgotten; if an unknown Gemini model name answers, the server prices it at a default weight and mails once a day (not checked on your account: the weights table is manual and a Google price change needs a rebuilt bundle). **Not checked:** `KEEPTTL` and the marker key on Upstash itself (they ran on a real Redis 7 and on n8n 2.29.7, not on Upstash); this is why 24.6 step 1 looks at the keys on your database.
+
+**If something goes wrong:** `SET cfg:audio_off 1`, then roll back as in 24.7, then read the error mail. Never leave audio switched on while a step above has failed.
