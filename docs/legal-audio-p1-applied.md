@@ -73,3 +73,25 @@ Branch `claude/audio-legal-2`. Drafting support, not legal advice. `TERMS_VERSIO
 
 ## Owner decision, 17 Dec 2026 (late)
 "About 15 minutes" kept. The error-reports paragraph of privacy.html no longer says files and text "are not kept there": it says no record of requests is saved, nothing is kept as stored data, and a temporary copy may be held while processing (deleted automatically, normally within about 15 minutes; after a crash until cleaned). Applies to every upload feature, not only audio.
+
+## Addendum, legal PR 3 (17 Dec 2026): Drive sync and exports of audio transcripts (PR #65, branch `audio-p1c`)
+Branch `claude/audio-legal-3`. Drafting support, not legal advice. `TERMS_VERSION` and the Effective dates are NOT changed; `index.html` untouched; `terms.html` unchanged (its text names neither the Drive fields nor the exports, and its in-short and section 7/10 wording stays true). No new markers; all new sentences are statements of what the P1c code does and carry none. Existing `OWNER` and `VERIFY` markers are untouched.
+
+Sentences added or changed in `privacy.html` (all without a marker):
+1. Data table, audio "Where it goes": summary fields now include "time of the last change"; the hidden file's contents (title, language, length, typed speaker names, every line with time, speaker, text and optional language); title = file name without its ending, at most 120 characters; the recording or playback copy, original file name, permission-box time and raw answers are not synced; Knowledge Bay items sync like any other.
+2. Data table, "How long": "Delete audio, keep transcript" does not change Drive; Knowledge Bay items stay when the recording is deleted.
+3. `#audio` "In your Google Drive": same field list; speaker names at most 40 characters; the "never synced" list; sync is automatic when Google sync is on and the feature is available; deleting removes the Drive file and the recording from every syncing device, id kept 90 days; "Delete audio, keep transcript" does not touch Drive; over about 900 KB stays on the device with a note; placeholder entry on another device filled when opened.
+4. `#audio` Knowledge Bay: replaced "stays on the device where you created it; other devices rebuild it from the hidden transcript file" (no longer true) with: syncs with its full text like any item and stays after the recording or transcript is deleted.
+5. `#audio` new "Downloads" item: text, Markdown or Word, made on the device, not sent to us.
+6. Section 8 recordings and transcripts: Delete copy does not touch Drive; Knowledge Bay items stay until you delete them.
+7. Section 14 `sth_audio`: new key `sync` (deleted ids with time, 90 days); extra fields on `rec:` (last change, Drive file id, size last synced, too-big-to-sync mark, placeholder mark); placeholder entry filled with the transcript text when opened on another device; no new localStorage key.
+8. Section 14 sync-file paragraph: the `audio` summary now says "time of the last change".
+
+Tests: `tests/suites/07-legal.js` gains five assertions (Drive file, 40 characters, 900 KB, 90 days, never-synced list, downloads, `sync` key and no new local-storage key, Knowledge Bay stays); the "no not-kept claim" check is unchanged.
+
+For the owner: (a) "stays in Knowledge Bay if you later delete the recording" describes the code as the brief states it; confirm it is intended, since a user may expect deleting a transcript to remove copies made from it. (b) "Sync is automatic whenever the feature is available to you" assumes the audio flag gate until release. (c) Deleted-id sentence says "removed from every device that syncs": a device that stays offline for over 90 days could keep it.
+
+### Owner decisions on the P1c legal text (17 Dec 2026)
+1. Knowledge Bay items stay after the transcript or recording is deleted: kept, as stated.
+2. "Available to you" gate wording kept.
+3. Offline caveat added: a device offline for more than 90 days may keep its copy until deleted there.
