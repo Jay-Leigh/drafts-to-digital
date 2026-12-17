@@ -57,9 +57,8 @@ No percentages, accuracy figures, speed figures, "best", "100%", "guarantee" or 
 
 ## Summary
 
-- Total claims reviewed: 31 (13 index.html, 12 privacy.html, 6 terms.html).
-- Supported: 21. Softened in `index.html`: 5. Owner check: 5 (References "any source", n8n execution saving, notice waivers, outside legal review of the liability text, and the "nobody can find it" wording, a soften recommendation for the legal PR).
-- Remove: 0.
+- Rows reviewed: 36 (index.html 13, privacy.html 17, terms.html 6).
+- Supported: 27 (one of them, the privacy "nobody, including me, can find it" wording, has a recommended soften for the legal PR). Softened in `index.html`: 5. Owner check: 4 (References "from any source", n8n execution saving in the live instance, the notice promise versus the waived notices, the outside legal review of the liability text). Remove: 0.
 
 ## Recommended edits for the legal PR (not applied here)
 
