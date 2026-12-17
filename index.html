@@ -16,7 +16,6 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- CDN Libraries -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -26,29 +25,6 @@
   <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            display: ['"DM Serif Display"', 'serif'],
-            body: ['"Outfit"', 'sans-serif'],
-          },
-          colors: {
-            ink: '#1a2e1c',
-            parchment: '#f5f0e1',
-            warm: '#d4c9a8',
-            accent: '#2c5f2d',
-            'accent-deep': '#1e4620',
-            sage: '#6b8f71',
-            mist: '#eae5d6',
-            surface: '#faf7f0',
-          },
-        },
-      },
-    };
-  </script>
 
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -2938,6 +2914,7 @@
       .view-header .view-nav .btn-nav { padding: 0 10px; gap: 4px; }
     }
   </style>
+  <link rel="stylesheet" href="tailwind.css" />
 </head>
 
 <body class="min-h-screen bg-parchment">
