@@ -3020,9 +3020,9 @@
           <span class="nav-label">Home</span>
         </a>
         <div class="sidebar-nav-section">Tools</div>
-        <a class="nav-link" data-route="transcribe" href="#transcribe" data-tip="Transcribe">
+        <a class="nav-link" data-route="transcribe" href="#transcribe" data-tip="Handwriting transcription">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-          <span class="nav-label">Transcribe</span>
+          <span class="nav-label">Handwriting transcription</span>
         </a>
         <a class="nav-link" data-route="template" href="#template" data-tip="Template">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
@@ -3165,7 +3165,7 @@
                   <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
                 </svg>
               </div>
-              <h3 class="text-lg mt-3">Transcribe</h3>
+              <h3 class="text-lg mt-3">Handwriting transcription</h3>
               <p class="font-body text-sm text-ink/45 mt-1">Convert handwritten pages to digital text</p>
             </a>
             <a class="mode-card border-2 border-warm/40 rounded-2xl p-6 text-center bg-white/50" href="#template">
@@ -4142,7 +4142,7 @@
     };
 
     const MODE_META = {
-      transcribe: { btnLabel: 'Transcribe', title: 'Transcribe', sub: 'Upload handwritten pages to convert to digital text.', resultTitle: 'Your Transcribed Text', resultSub: 'Review, edit if needed, then export.', ext: 'txt' },
+      transcribe: { btnLabel: 'Transcribe handwriting', title: 'Handwriting transcription', sub: 'Upload handwritten pages to convert to digital text.', resultTitle: 'Your Handwriting Transcription', resultSub: 'Review, edit if needed, then export.', ext: 'txt' },
       template:   { btnLabel: 'Generate Template', title: 'Template Generator', sub: 'Upload your assignment and get a structured outline.', resultTitle: 'Your Assignment Template', resultSub: 'A structured outline to guide your writing.', ext: 'md' },
       reviewer:   { btnLabel: 'Review Assignment', title: 'General Assignment Reviewer', sub: 'Upload your draft and get actionable feedback.', resultTitle: 'Your Assignment Review', resultSub: 'Actionable feedback to strengthen your draft.', ext: 'md' },
     };
@@ -4191,7 +4191,7 @@
     const AUTH_TIMEOUT_MS = 20000;
     const CONSENT_KEY = 'sth_consent';
     // Bump whenever the effective date on privacy.html or terms.html changes: everyone is asked to accept again
-    const TERMS_VERSION = '2026-12-10';
+    const TERMS_VERSION = '2026-12-18';
 
     // Storage can be blocked or full (private modes, policies): the app must still open for the visit
     function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -4951,7 +4951,7 @@
     }
 
     function historyEmptyHtml(filter) {
-      const text = filter === 'documents' ? 'No saved documents yet.<br>Results from Transcribe, Template and Reviewer appear here.'
+      const text = filter === 'documents' ? 'No saved documents yet.<br>Results from Handwriting transcription, Template and Reviewer appear here.'
         : filter === 'studio' ? 'No study aids yet.<br>Make one in Study Studio and it will be listed here.'
         : 'No saved generations yet.<br>Your results will appear here after processing.';
       return `<div class="history-empty"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p>${text}</p></div>`;
@@ -9437,7 +9437,7 @@
     // One run is one job group, a member per request. Used only from the v7 release on, against a v7 server, with background jobs on and
     // room on this device; anything else (also a job path the server turns down) runs directly, as before.
     const TOOL_JOB_TEXT = {
-      transcribe: { name: 'Your transcription', verb: 'Transcribing' },
+      transcribe: { name: 'Your handwriting transcription', verb: 'Transcribing handwriting' },
       template: { name: 'Your template', verb: 'Making your template' },
       reviewer: { name: 'Your review', verb: 'Reviewing your assignment' },
     };
@@ -19588,7 +19588,7 @@
     // quietest point and kept in IndexedDB `sth_audio`. One background job group (kind 'audio', mode audio_transcribe) sends one chunk (piece plus 6 s lead and
     // tail) per member, one at a time, and the answers are stitched into a transcript. It is invisible unless the server's hello says v >= 9 and the switch is on.
     const AUDIO_FLAG_KEY = 'sth_flag_audio'; // owner preview: '1' shows the feature against a v9 server before the release
-    const AUDIO_RELEASE_MS = 0; // 0 = not released; the release PR sets the date
+    const AUDIO_RELEASE_MS = 1797552000000; // 2026-12-18T00:00:00Z (Date.UTC(2026, 11, 18)); 0 = not released. Audio is shown only when the server hello says v >= 9
     const AUDIO_ORIGIN = 'https://studenttools.jelliapps.com';
     const AUDIO_SR = 16000, AUDIO_KBPS = 32, AUDIO_SPF = 576, AUDIO_FRAME_BYTES = 144, AUDIO_FRAME_SEC = AUDIO_SPF / AUDIO_SR; // 36 ms, 144 bytes, 4,000 bytes a second
     const AUDIO_LEAD_FRAMES = 166; // 6 s of lead and of tail
