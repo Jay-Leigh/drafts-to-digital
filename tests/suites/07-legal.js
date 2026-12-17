@@ -94,7 +94,7 @@ t.test('audio transcription text: anchors, links, markers, and no "not kept" cla
     assert.ok(!/id="upcoming"/.test(page), 'no upcoming box (notice period waived)');
   }
   assert.ok(priv.includes('<!-- VERIFY: Cloud Run /tmp type and CPU throttling not yet checked') && terms.includes('<!-- VERIFY: Cloud Run /tmp type and CPU throttling not yet checked'), 'VERIFY markers present until the Cloud Run /tmp and CPU facts are checked');
-  assert.ok(priv.includes('<!-- OWNER: outside legal check before merge -->') && terms.includes('<!-- OWNER: outside legal check before merge -->'), 'OWNER markers on the recording-law sentences');
+  assert.ok(!priv.includes('OWNER: outside legal check') && !terms.includes('OWNER: outside legal check'), 'OWNER legal-check markers are cleared (owner approved 17 Dec 2026)');
   const words = /\b(not kept|never stored|not stored|deleted immediately|keeps no (?:audio|copy|record))\b/i;
   for (const [name, page] of [['privacy', priv], ['terms', terms]]) {
     const plain = text(page.replace(/<!--[\s\S]*?-->/g, ' '));
