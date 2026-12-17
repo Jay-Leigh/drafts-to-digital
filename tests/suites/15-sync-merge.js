@@ -320,7 +320,8 @@ t.test('with the silent renewal: the renewal (prompt none) is the only Google re
   const reqs = (await A.page.evaluate(() => window.__gis.requests.slice())).slice(gis0);
   assert.equal(reqs.length, 1, 'one request');
   assert.equal(reqs[0].prompt, 'none', 'silent, no window');
-  assert.match(await status(A), /^Synced/);
+  await A.until(`/^\\s*Synced/.test(document.getElementById('syncStatus').textContent)`, { what: 'status reads Synced', timeout: 20000 }); // poll: the merge shows before the push ends
+  assert.match(await status(A), /^\s*Synced/);
 });
 
 t.test('the version check: nothing is downloaded when the file did not change; a pull that changes nothing writes nothing', async (h) => {

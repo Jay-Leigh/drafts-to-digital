@@ -46,6 +46,7 @@ class FakeDrive {
     this.log.push({ method, url: req.url() });
     const bearer = String(req.headers().authorization || '').replace(/^Bearer /, '');
     if (bearer !== this.token && !this.others[bearer]) return out(401, { error: { code: 401 } });
+    if (this.unauth && this.unauth.n > 0 && this.unauth.re.test(req.url())) { this.unauth.n--; return out(401, { error: { code: 401 } }); } // a forged 401 for the next n matching requests
     if (this.failNext > 0) { this.failNext--; return out(500, { error: { code: 500 } }); }
     const p = url.pathname;
     if (url.hostname === 'docs.googleapis.com') {
