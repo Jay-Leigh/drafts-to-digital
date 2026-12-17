@@ -48,4 +48,18 @@ function lookup(url) {
   return null;
 }
 
-module.exports = { ensure, lookup, CACHE };
+// axe-core is only injected by 23-a11y-axe, never loaded by the page: path of the cached copy, or null when it cannot be fetched
+const AXE_URL = 'https://cdn.jsdelivr.net/npm/axe-core@4.10.2/axe.min.js';
+function axePath() {
+  const dest = path.join(CACHE, 'axe.min.js');
+  if (fs.existsSync(dest) && fs.statSync(dest).size > 10000) return dest;
+  try {
+    fs.mkdirSync(CACHE, { recursive: true });
+    execFileSync('curl', ['-sSL', '--fail', '-m', '60', '-o', dest, AXE_URL], { stdio: 'pipe' });
+    if (fs.statSync(dest).size > 10000) return dest;
+  } catch { /* offline */ }
+  try { fs.unlinkSync(dest); } catch { /* nothing there */ }
+  return null;
+}
+
+module.exports = { ensure, lookup, axePath, CACHE };
