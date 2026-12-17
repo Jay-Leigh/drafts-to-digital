@@ -227,14 +227,29 @@
     .aud-privacy { font-size: 13px; line-height: 1.45; color: rgba(26,46,28,0.7); margin: 0 0 10px; }
     .aud-field { display: block; margin: 0 0 10px; font-size: 13px; color: rgba(26,46,28,0.65); }
     .aud-field span { display: block; margin-bottom: 3px; }
-    .aud-field input[type=file], .aud-field select, .aud-search { width: 100%; font: inherit; padding: 8px; border: 1px solid rgba(212,201,168,0.8); border-radius: 10px; background: white; color: #1a2e1c; box-sizing: border-box; }
+    .aud-search { width: 100%; font: inherit; padding: 8px; border: 1px solid rgba(212,201,168,0.8); border-radius: 10px; background: white; color: #1a2e1c; box-sizing: border-box; }
+    .aud-search:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 1px; }
+    /* one select look for the audio view: the closed control matches the app's inputs (the open list stays the system's) */
+    .aud-select { -webkit-appearance: none; appearance: none; width: 100%; min-height: 44px; font: inherit; font-size: 14px; color: #1a2e1c; box-sizing: border-box; padding: 0 38px 0 12px; border: 1px solid rgba(212,201,168,0.8); border-radius: 10px; cursor: pointer;
+      background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%232c5f2d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px 16px; }
+    .aud-select:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 1px; }
+    .aud-inline .aud-select { width: auto; min-height: 36px; border-radius: 999px; padding-left: 12px; }
+    .aud-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; background: #fcfbf7; border: 2px dashed rgba(212,201,168,0.9); border-radius: 12px; transition: background .2s, border-color .2s; }
+    .aud-drop:hover, .aud-drop.dragover { border-color: #2c5f2d; background: rgba(44,95,45,0.04); }
+    .aud-file-name { font-size: 14px; color: #1a2e1c; overflow-wrap: anywhere; min-width: 0; flex: 1 1 140px; }
+    .aud-file-name.is-empty { color: rgba(26,46,28,0.72); }
+    .aud-card .studio-hint { color: rgba(26,46,28,0.72); }
+    .aud-drop-hint { flex: 1 0 100%; margin: 0; font-size: 12.5px; color: rgba(26,46,28,0.72); }
+    .aud-consent input { accent-color: #2c5f2d; } .aud-inline input[type=checkbox] { accent-color: #2c5f2d; width: 18px; height: 18px; }
+    .aud-consent input:focus-visible, .aud-inline input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    .aud-label { display: block; margin-bottom: 3px; font-size: 13px; color: rgba(26,46,28,0.65); }
+    .aud-hint { margin: 4px 0 0; font-size: 12.5px; color: rgba(26,46,28,0.72); }
     .aud-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; margin: 0 0 10px; }
     .aud-consent input { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 1px; }
     .aud-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; }
     .aud-between { justify-content: space-between; margin-top: 0; }
-    .aud-row .studio-btn, .aud-recs .studio-btn { min-height: 44px; }
+    .aud-row .studio-btn, .aud-row .btn-secondary-sm, .aud-recs .studio-btn, .aud-recs .btn-secondary-sm, .aud-drop .btn-secondary-sm { min-height: 44px; }
     .aud-inline { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
-    .aud-inline select { font: inherit; padding: 6px; border-radius: 8px; border: 1px solid rgba(212,201,168,0.8); }
     .aud-msg { margin: 8px 0 0; font-size: 13px; color: #7a1a1d; overflow-wrap: anywhere; }
     .aud-note { margin: 0 0 14px; padding: 12px 14px; border: 1px solid rgba(212,201,168,0.8); border-radius: 12px; background: #faf8f1; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
     .aud-note.is-failed, .aud-banner.is-failed { border-color: rgba(122,26,29,0.35); color: #7a1a1d; }
@@ -249,6 +264,7 @@
     .aud-rec-meta { font-size: 12px; color: rgba(26,46,28,0.55); margin: 2px 0 0; }
     .aud-speakers { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
     .aud-speakers label { font-size: 12px; color: rgba(26,46,28,0.6); display: flex; flex-direction: column; gap: 2px; }
+    .aud-speakers input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 1px; }
     .aud-speakers input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid rgba(212,201,168,0.8); border-radius: 8px; width: 150px; max-width: 100%; box-sizing: border-box; }
     #audPlayer { width: 100%; margin: 4px 0; }
     .aud-search { margin: 10px 0; }
@@ -3695,32 +3711,42 @@
             <section id="audStart" class="aud-card" aria-labelledby="audStartTitle">
               <h3 id="audStartTitle">New recording</h3>
               <p class="aud-privacy">Your recording is converted on this device, then sent in parts through the app&rsquo;s server to Google Gemini to be turned into text, and it stays on this device until you delete it. Do not upload recordings of children, or of health or research interviews, unless you have the consent or approval that is needed (<a href="privacy.html#audio" target="_blank" rel="noopener">Privacy Policy</a>).</p>
-              <label class="aud-field"><span>Audio file (MP3, M4A, WAV, OGG, FLAC or AAC)</span>
-                <input id="audFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac" />
-              </label>
-              <label class="aud-field"><span>Language</span>
-                <select id="audLang"></select>
-              </label>
+              <div class="aud-field">
+                <span id="audFileLabel" class="aud-label">Audio file (MP3, WAV, M4A, OGG, FLAC or AAC)</span>
+                <div id="audDrop" class="aud-drop">
+                  <button type="button" id="audPick" class="btn-secondary-sm" aria-describedby="audFileName">Choose audio file</button>
+                  <span id="audFileName" class="aud-file-name is-empty" aria-live="polite">No file chosen</span>
+                  <input id="audFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac" aria-labelledby="audFileLabel" hidden />
+                  <p class="aud-drop-hint">Or drag an audio file here. MP3 and WAV work in every browser.</p>
+                </div>
+              </div>
+              <div class="aud-field">
+                <label for="audLang" class="aud-label">Language</label>
+                <select id="audLang" class="aud-select" aria-describedby="audLangHint"></select>
+                <p id="audLangHint" class="aud-hint"></p>
+              </div>
               <label class="aud-consent">
                 <input type="checkbox" id="audConsent" />
                 <span>I have permission to record this audio and to have it processed, including sending it to Google Gemini for transcription, and the people in it know or have agreed where the law requires.</span>
               </label>
               <p id="audStartMsg" class="aud-msg" role="alert" hidden></p>
-              <div class="aud-row"><button type="button" id="audPrepare" class="studio-btn primary" disabled>Prepare recording</button></div>
+              <div class="aud-row"><button type="button" id="audPrepare" class="studio-btn primary" disabled aria-describedby="audPrepareWhy">Prepare recording</button></div>
+              <p id="audPrepareWhy" class="aud-hint">Choose a file and tick the box above to continue.</p>
               <p id="audDay" class="studio-hint"></p>
             </section>
             <section id="audPrep" class="aud-card" aria-labelledby="audPrepTitle" hidden>
               <h3 id="audPrepTitle">Preparing your recording</h3>
               <p id="audPrepText" class="studio-hint"></p>
               <div class="aud-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="audPrepBar"></i></div>
-              <div class="aud-row"><button type="button" id="audPrepCancel" class="studio-btn">Cancel</button></div>
+              <div class="aud-row"><button type="button" id="audPrepCancel" class="btn-secondary-sm">Cancel</button></div>
             </section>
             <section id="audConfirm" class="aud-card" aria-labelledby="audConfirmTitle" hidden>
               <h3 id="audConfirmTitle">Ready to transcribe</h3>
               <dl id="audConfirmList" class="aud-dl"></dl>
               <p class="studio-hint">Keep this page open. The part being transcribed finishes on the server even if you close it, but the next parts only start when you open the app again. Cancelling does not stop the part in progress; it is still charged.</p>
               <p id="audConfirmMsg" class="aud-msg" role="alert" hidden></p>
-              <div class="aud-row"><button type="button" id="audGo" class="studio-btn primary">Start transcription</button><button type="button" id="audConfirmCancel" class="studio-btn">Delete this recording</button></div>
+              <div class="aud-row"><button type="button" id="audGo" class="studio-btn primary">Start transcription</button><button type="button" id="audConfirmCancel" class="btn-secondary-sm is-danger">Delete this recording</button></div>
+              <p id="audGoWhy" class="aud-hint" role="status" aria-live="polite" hidden></p>
             </section>
             <section id="audRun" class="aud-card" aria-labelledby="audRunTitle" hidden>
               <h3 id="audRunTitle">Transcribing</h3>
@@ -3729,18 +3755,18 @@
               <div id="audRunActions" class="aud-row"></div>
             </section>
             <section id="audViewer" class="aud-card" aria-labelledby="audViewerTitle" hidden>
-              <div class="aud-row aud-between"><h3 id="audViewerTitle"></h3><button type="button" id="audViewerClose" class="studio-btn">Back to list</button></div>
+              <div class="aud-row aud-between"><h3 id="audViewerTitle"></h3><button type="button" id="audViewerClose" class="btn-secondary-sm">Back to list</button></div>
               <div id="audViewerBanners"></div>
               <div id="audSpeakers" class="aud-speakers"></div>
               <audio id="audPlayer" controls preload="none"></audio>
               <div class="aud-row">
-                <label class="aud-inline">Speed <select id="audRate"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
+                <label class="aud-inline">Speed <select id="audRate" class="aud-select"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
                 <label class="aud-inline"><input type="checkbox" id="audExTime" checked /> Timestamps</label>
                 <label class="aud-inline"><input type="checkbox" id="audExLang" /> Language of each line</label>
-                <button type="button" id="audExportTxt" class="studio-btn">Download text</button>
-                <button type="button" id="audExportMd" class="studio-btn">Download Markdown</button>
-                <button type="button" id="audExportDocx" class="studio-btn">Download Word</button>
-                <button type="button" id="audToKb" class="studio-btn">Send to Knowledge Bay</button>
+                <button type="button" id="audExportTxt" class="btn-secondary-sm">Download text</button>
+                <button type="button" id="audExportMd" class="btn-secondary-sm">Download Markdown</button>
+                <button type="button" id="audExportDocx" class="btn-secondary-sm">Download Word</button>
+                <button type="button" id="audToKb" class="btn-secondary-sm">Send to Knowledge Bay</button>
               </div>
               <input id="audSearch" class="aud-search" type="search" placeholder="Search this transcript" aria-label="Search this transcript" />
               <ol id="audSegs" class="aud-segs"></ol>
@@ -5594,7 +5620,7 @@
       'QUOTA-431': { title: 'Not enough AI capacity left', message: "There is not enough shared AI capacity left today for this large run. Try a smaller run, or start it again tomorrow.", retryable: false, auto: 'none' },
       'AUD-409':   { title: 'Another recording is running', message: 'Another recording is being transcribed right now. Yours starts by itself when it is done.', retryable: true, auto: 'none' },
       'AUD-413':   { title: 'Part not accepted', message: 'The server could not use this part of your recording. Try this part again, or delete the recording and add the file again.', retryable: false, auto: 'none' },
-      'AUD-415':   { title: 'Cannot convert this file', message: 'This browser cannot convert this kind of audio file. Try another browser, or a different file format.', retryable: false, auto: 'none' },
+      'AUD-415':   { title: 'Cannot convert this file', message: 'This browser cannot read this audio file. MP3 and WAV work best everywhere; M4A and AAC need a browser that can decode them (Chrome, Edge and Safari usually can). Try an MP3 or WAV copy of the file, or another browser.', retryable: false, auto: 'none' },
       'AUD-422':   { title: 'Answer not usable', message: 'The AI’s answer for this part did not come out right. Try this part again, or split it in two.', retryable: true, auto: 'none' },
       'AUD-429':   { title: 'Daily audio limit', message: 'You have used your 4 hours of transcription for today. It resets at 02:00 SAST (midnight UTC). Your finished parts are kept.', retryable: false, auto: 'none' },
       'AUD-499':   { title: 'Preparing was interrupted', message: 'Preparing the recording stopped before it was done. Delete it and add the file again.', retryable: false, auto: 'none' },
@@ -19912,6 +19938,10 @@
     const AUDIO_KB_MAX_CHARS = 250000;
     const AUDIO_DB_NAME = 'sth_audio';
     const AUDIO_LANGS = [['und', 'Detect automatically'], ['en', 'English'], ['af', 'Afrikaans'], ['xh', 'isiXhosa'], ['zu', 'isiZulu'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['fr', 'French'], ['hi', 'Hindi'], ['zh', 'Mandarin']];
+    // The select adds one client-only choice: 'mixed' is sent as 'und'. The server's 'und' prompt already says speakers may switch language and never to translate (audio9-build-request.js), so no server change is needed.
+    const AUDIO_MIXED = 'mixed';
+    const AUDIO_LANG_OPTIONS = [AUDIO_LANGS[0], [AUDIO_MIXED, 'Mixed languages (several in one recording)'], ...AUDIO_LANGS.slice(1)];
+    const AUDIO_LANG_HINTS = { und: 'The app works out the language from the recording.', [AUDIO_MIXED]: 'Mixed languages: each stretch is written in the language spoken, no translation.' };
     const AUDIO_LONG_OUT_LANGS = ['xh', 'zu', 'hi', 'zh', 'und'];
     const AUDIO_LIBS = {
       lame: { url: 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', sri: 'sha384-xuasJXVcyv3hZq0eYpelEkBC8l4yufatZXDsKuyCU2rqfhDCb+ftuE/mSfZAteiK', name: 'lamejs 1.2.1' },
@@ -20784,7 +20814,7 @@
           if (src.estSec > limit * 60 + 1) throw new AppError('AUD-413', { message: `This recording is ${audioHours(src.estSec)} long. The longest this app takes for ${src.format.toUpperCase()} is ${audioHours(limit * 60)}.` });
           try { const e = await navigator.storage.estimate(); if (e && e.quota && e.quota - (e.usage || 0) < src.estSec * 4000 * 3) throw new AppError('AUD-507'); } catch (e) { if (e instanceof AppError) throw e; }
           if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-          const lang = this.el('audLang').value;
+          const lang = this.el('audLang').value === AUDIO_MIXED ? 'und' : this.el('audLang').value;
           rec = { v: 1, id: generateId(), title: studioStem(file.name).slice(0, 120) || 'Recording', fileName: file.name.slice(0, 200), format: src.format, durationMs: 0, lang: AUDIO_LANGS.some(l => l[0] === lang) ? lang : 'und', createdAt: Date.now(), updatedAt: Date.now(), status: 'preparing', consentAt: Date.now(), nChunks: 0, bytes: 0, speakers: {}, runGroup: null };
           await this.persistRec(rec);
           await s.setItem(`prep:${rec.id}`, { v: 1, started: Date.now() }).catch(() => {});
@@ -20858,17 +20888,24 @@
         row('Expected use', `about ${fmt(c.units)} units; worst case with one retry about ${fmt(c.worst)}`);
         if (b && b.bulkRemaining !== null && b.bulkRemaining !== undefined) row('Room left today', `about ${fmt(b.bulkRemaining)} units, shared by everyone using the app`);
         row('Sent today from this device', `${audioHours(this.daySec())} of 4 h`);
-        this.msg('audConfirmMsg', '');
+        this.msg('audConfirmMsg', ''); if (!this.going) this.goBusy(false);
         this.setSection('confirm');
         this.render();
       },
       limitChunkSec() { return audioCfg('chunkSec', AUDIO_CHUNK_SEC); },
+      // The one way to start a prepared recording (the Start button in the list only opens this card). While it works the button says so and a line says why it is off, and a slow server cannot keep it off for ever.
+      goBusy(on, why) {
+        const btn = this.el('audGo'), line = this.el('audGoWhy');
+        btn.disabled = on; btn.setAttribute('aria-busy', on ? 'true' : 'false'); btn.textContent = on ? 'Starting…' : 'Start transcription';
+        line.textContent = on ? (why || '') : ''; line.hidden = !on;
+      },
       async go() {
+        if (this.going) return;
         const rec = this.recs.get(this.openId);
-        if (!rec || rec.status !== 'ready') return;
-        this.el('audGo').disabled = true;
+        if (!rec || rec.status !== 'ready') { this.msg('audConfirmMsg', 'This recording is no longer ready to start. Go back to your recordings and pick it again.'); return; }
+        this.going = true; this.goBusy(true, 'Checking today\u2019s room on the server\u2026');
         try {
-          const b = await this.budget(true), c = this.costOf(rec, b && b.weight);
+          const b = await Promise.race([this.budget(true), new Promise(res => setTimeout(() => res(this.budgetCache ? this.budgetCache.data : null), 15000))]), c = this.costOf(rec, b && b.weight);
           if (b && b.bulkRemaining !== null && b.bulkRemaining !== undefined && c.units > b.bulkRemaining) throw new AppError('QUOTA-431');
           if (b && b.mrMaxUnits && c.units > b.mrMaxUnits) throw new AppError('QUOTA-431', { message: 'This recording is too big for one run. Cut it into shorter recordings and transcribe them one by one.' });
           if (b && b.secLeft !== null && b.secLeft !== undefined && c.sec > b.secLeft) throw new AppError('AUD-429');
@@ -20876,7 +20913,7 @@
         } catch (err) {
           const e = errorFromException(err);
           this.msg('audConfirmMsg', `${e.message} (Code ${e.code})`);
-        } finally { this.el('audGo').disabled = false; }
+        } finally { this.going = false; this.goBusy(false); }
       },
       // Sends a prepared recording (or what is left of a stopped one): one background group, one member per part, sent one at a time
       async start(rec, resume) {
@@ -21061,11 +21098,28 @@
         this.el('audList').hidden = name === 'viewer';
         if (name !== 'viewer') this.closePlayer();
       },
-      updatePrepareBtn() { this.el('audPrepare').disabled = !(this.el('audFile').files[0] && this.el('audConsent').checked) || !!this.prep; },
+      updatePrepareBtn() {
+        const f = this.el('audFile').files[0], ok = !!f && this.el('audConsent').checked;
+        this.el('audPrepare').disabled = !ok || !!this.prep;
+        const n = this.el('audFileName'); n.textContent = f ? f.name : 'No file chosen'; n.classList.toggle('is-empty', !f);
+        const why = this.el('audPrepareWhy'); why.hidden = ok; why.textContent = !f && !this.el('audConsent').checked ? 'Choose a file and tick the box above to continue.' : !f ? 'Choose an audio file to continue.' : 'Tick the box above to continue.';
+      },
       wire() {
         const lang = this.el('audLang');
-        for (const [code, label] of AUDIO_LANGS) { const o = document.createElement('option'); o.value = code; o.textContent = label; lang.appendChild(o); }
+        for (const [code, label] of AUDIO_LANG_OPTIONS) { const o = document.createElement('option'); o.value = code; o.textContent = label; lang.appendChild(o); }
+        const langHint = () => { this.el('audLangHint').textContent = AUDIO_LANG_HINTS[lang.value] || ''; };
+        lang.addEventListener('change', langHint); langHint();
         this.el('audFile').addEventListener('change', () => this.updatePrepareBtn());
+        this.el('audPick').addEventListener('click', () => this.el('audFile').click());
+        const drop = this.el('audDrop');
+        for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('dragover'); });
+        for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('dragover'); });
+        drop.addEventListener('drop', (e) => {
+          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (!f) return;
+          try { const dt = new DataTransfer(); dt.items.add(f); this.el('audFile').files = dt.files; } catch { return; }
+          this.updatePrepareBtn();
+        });
         this.el('audConsent').addEventListener('change', () => this.updatePrepareBtn());
         this.el('audPrepare').addEventListener('click', () => this.prepare());
         this.el('audPrepCancel').addEventListener('click', () => this.cancelPrepare());
@@ -21145,7 +21199,7 @@
         for (const a of d.actions) {
           if (a.act === 'open') continue;
           const b = document.createElement('button');
-          b.type = 'button'; b.className = 'studio-btn'; b.dataset.act = a.act; if (a.i !== undefined) b.dataset.i = String(a.i); b.textContent = a.label;
+          b.type = 'button'; b.className = 'btn-secondary-sm'; b.dataset.act = a.act; if (a.i !== undefined) b.dataset.i = String(a.i); b.textContent = a.label;
           box.appendChild(b);
         }
       },
@@ -21158,7 +21212,7 @@
           t.className = 'aud-rec-title'; t.textContent = r.title;
           m.className = 'studio-hint'; m.textContent = `${audioHours(r.durationMs / 1000)} · ${label[r.status] || r.status}${r.nSpeakers ? ` · ${r.nSpeakers} speaker${r.nSpeakers === 1 ? '' : 's'}` : ''}${this.hasAudio(r) ? ` · copy ${audioMb(r.bytes || 0)}` : ' · no playback copy'}${r.stub ? ' · from another device' : ''}${r.syncRefused ? ' · not synced: too big for Google sync' : ''}`;
           row.className = 'aud-row';
-          const add = (act, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'studio-btn'; b.dataset.act = act; b.dataset.id = r.id; b.textContent = text; row.appendChild(b); };
+          const add = (act, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = act === 'delete' ? 'btn-secondary-sm is-danger' : 'btn-secondary-sm'; b.dataset.act = act; b.dataset.id = r.id; b.textContent = text; row.appendChild(b); };
           if (r.status === 'done' || r.status === 'partial') add('open', 'Open');
           if (r.status === 'partial' && this.hasAudio(r)) add('resume', 'Transcribe the rest');
           if (r.status === 'ready') add('start', 'Start');
