@@ -5546,7 +5546,7 @@
         .replace(/[^\s@"'<>()\[\],;:]{1,64}@[^\s@"'<>()\[\],;:]{1,253}/gu, '[email]');
       // The file-name mask is the costly one, so only run it when an extension is present
       if (fileExt.test(text)) {
-        text = text.replace(/[\p{L}\p{M}\p{N}_.\-()\[\]'’,&#+!~– ]{1,120}\.(?:pdf|docx?|pptx?|xlsx?|png|jpe?g|heic|txt|md|odt|pages|epub|csv)\b/giu, ' [file]');
+        text = text.replace(/[\p{L}\p{M}\p{N}_.\-()\[\]'’,&#+!~– ]{0,119}[\p{L}\p{M}\p{N}_\-()\[\]'’,&#+!~–]\.(?:pdf|docx?|pptx?|xlsx?|png|jpe?g|heic|txt|md|odt|pages|epub|csv)\b/giu, ' [file]');
       }
       return text.replace(/\b[\w\-]{25,}\b/g, '[id]').slice(0, 300);
     }
@@ -19396,6 +19396,33 @@
       if (e.target === document.getElementById('historyResultModal')) {
         document.getElementById('historyResultModal').classList.remove('open');
       }
+    });
+
+    // Escape closes the topmost of these modals (the others handle Escape themselves) and focus returns to what opened it
+    const escapeModals = [
+      { el: document.getElementById('historyResultModal'), close: () => document.getElementById('historyResultModal').classList.remove('open') },
+      { el: dom.kbPickerModal,       close: closeKbPicker },
+      { el: dom.tutorAttachModal,    close: closeTutorAttach },
+      { el: dom.refsKbAttachModal,   close: closeRefsKbAttach },
+      { el: dom.scrapePreviewModal,  close: closeScrapePreview }
+    ];
+    const modalOpeners = new Map();
+    escapeModals.forEach(m => new MutationObserver(() => {
+      if (m.el.classList.contains('open')) { if (!modalOpeners.has(m.el)) modalOpeners.set(m.el, document.activeElement); }
+      else if (modalOpeners.has(m.el)) {
+        const opener = modalOpeners.get(m.el);
+        modalOpeners.delete(m.el);
+        if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function' && !m.el.contains(opener)) opener.focus();
+      }
+    }).observe(m.el, { attributes: true, attributeFilter: ['class'] }));
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.getElementById('confirmOverlay').classList.contains('open')) return;
+      const open = escapeModals.filter(m => m.el.classList.contains('open'));
+      if (!open.length) return;
+      const top = open.reduce((a, b) => (b.el.compareDocumentPosition(a.el) & Node.DOCUMENT_POSITION_PRECEDING) ? b : a);
+      e.preventDefault();
+      top.close();
     });
 
     // Tutor landing page search (debounced)
