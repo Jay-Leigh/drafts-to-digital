@@ -34,7 +34,7 @@ Contact for users: jayleigh.dev@gmail.com (the only contact). No postal address 
 
 ### A3. Who to tell, and when
 1. **Users**: the privacy page (section 7) says you will tell the Information Regulator and the affected people as soon as reasonably possible, by a notice on the privacy page and, where you can, in the app (the status banner). The app has no accounts and no contact list, so there is no list to email.
-2. **Information Regulator (South Africa)**: POPIA section 22 asks for notification of the Regulator and of affected people **"as soon as reasonably possible after the discovery"** of a compromise. Use the Regulator's published breach notification form/e-portal **[unverified: current address and form name; look it up on inforegulator.org.za]**.
+2. **Information Regulator (South Africa)**: POPIA section 22 asks for notification of the Regulator and of affected people **"as soon as reasonably possible after the discovery"** of a compromise. Since 1 April 2025 the Regulator takes section 22 notifications on its eServices portal (https://eservices.inforegulator.org.za), not the older PDF form (FORM-SCN1). No materiality threshold, and the investigation need not be finished first. Source: the Regulator's own page and secondary commentary, read 17 Dec 2026 **[check the portal's current user guide before filing; the portal may ask you to register first]**.
 3. **The 72 hour note**: POPIA itself does not fix 72 hours. The 72 hour figure comes from the EU GDPR and is a sensible internal target: aim to decide within 72 hours of discovery whether a notification is needed, and to file inside that window if it is. **[unverified: confirm with a lawyer whether any current Regulator guidance sets a fixed period]**
 4. **Google**: if Google reports abuse or a policy issue (an email to the project owners), reply from the Project Owner account.
 5. Write the decision down (who decided, when, why) even when you decide no notification is needed.
@@ -91,7 +91,7 @@ POPIA rights, privacy page section 8. You reply within 30 days, free of charge. 
 ---
 
 ## Unverified list (check these before relying on the runbook)
-- Exact Regulator notification address/form, and whether any guidance sets a fixed period (POPIA s22 says "as soon as reasonably possible"; 72 h is a GDPR figure used here as an internal target).
+- Whether any Regulator guidance sets a fixed period (portal address now filled in, see item 2) (POPIA s22 says "as soon as reasonably possible"; 72 h is a GDPR figure used here as an internal target).
 - Whether Cloud Run audit logs and n8n execution data are kept, and for how long.
 - Console click paths for rotating Google keys.
 - Whether a notice about an incident counts as a "change" under the 14-day notice rule.
