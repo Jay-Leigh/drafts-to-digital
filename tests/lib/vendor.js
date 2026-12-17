@@ -9,7 +9,7 @@ const CACHE = path.join(__dirname, '..', '.cache');
 
 // pattern -> { file, url } fetched, or { stub } served as it is
 const LIBS = [
-  { re: /^https:\/\/cdn\.tailwindcss\.com\/?$/, file: 'tailwind.js', url: 'https://cdn.tailwindcss.com', stub: 'window.tailwind = window.tailwind || {};' },
+  { re: /^https:\/\/cdn\.tailwindcss\.com\/?$/, stub: 'window.tailwind = window.tailwind || {};' }, // only the BASE page (before the compiled stylesheet) asks for it
   { re: /dompurify|purify(\.min)?\.js/, file: 'purify.min.js', url: 'https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js', required: true },
   { re: /localforage/, file: 'localforage.min.js', url: 'https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js', required: true },
   { re: /\/marked(\.min)?\.js|npm\/marked\//, file: 'marked.min.js', url: 'https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js', stub: 'window.marked = { parse: (t) => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;"), setOptions(){} };' },

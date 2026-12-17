@@ -23,6 +23,7 @@ Orchestrator (main session) = decision maker + architect. Delegates work to sub-
 ## Rules
 - GCP / n8n / Drive: read-only unless user approves a change. Ask first.
 - Naming: one convention across functions and variables.
+- Run tools/build-css.sh after adding Tailwind classes (commit tailwind.css).
 - Blockers or inconsistencies: raise before proceeding.
 - Secrets redacted in chat; never commit keys.
 - Branch `claude/dazzling-turing-arvv2i`, one draft PR per step.

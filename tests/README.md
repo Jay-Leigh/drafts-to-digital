@@ -47,7 +47,7 @@ SUITES="08 09" tests/run-all.sh        # some suites
 ```
 
 Needs Node 18+, the preinstalled Playwright (`require('playwright')`) and its Chromium, and `curl` (first run only, for the CDN libraries; the proxy is used
-automatically). If the download is impossible, put `localforage.min.js` (and, for layout, `tailwind.js`) into `tests/.cache/` by hand.
+automatically). If the download is impossible, put `localforage.min.js` into `tests/.cache/` by hand.
 
 ### Against another page, and BASE vs NEW
 

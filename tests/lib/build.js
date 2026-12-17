@@ -2,7 +2,7 @@
 // Copies the page under test into a temp folder and injects a test hook before the end of the main inline IIFE:
 //   window.__t.<name>   every top-level const / let / function / class of the IIFE, read lazily (getter), plus
 //   window.__t.ev(src)  a direct eval inside the IIFE (reads and calls anything, also names that are not top level)
-// The page itself is not changed in any other way. privacy.html and terms.html are copied next to it.
+// The page itself is not changed in any other way. privacy.html, terms.html and the compiled tailwind.css are copied next to it.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -47,7 +47,7 @@ function build(pagePath, label = 'page') {
   fs.mkdirSync(TMP, { recursive: true });
   const dir = fs.mkdtempSync(path.join(TMP, `${label}-`));
   fs.writeFileSync(path.join(dir, 'index.html'), src.slice(0, at) + hook + src.slice(at));
-  for (const f of ['privacy.html', 'terms.html']) {
+  for (const f of ['privacy.html', 'terms.html', 'tailwind.css']) {
     const p = path.join(path.dirname(pagePath), f);
     if (fs.existsSync(p)) fs.copyFileSync(p, path.join(dir, f));
   }
