@@ -90,3 +90,8 @@ Sentences added or changed in `privacy.html` (all without a marker):
 Tests: `tests/suites/07-legal.js` gains five assertions (Drive file, 40 characters, 900 KB, 90 days, never-synced list, downloads, `sync` key and no new local-storage key, Knowledge Bay stays); the "no not-kept claim" check is unchanged.
 
 For the owner: (a) "stays in Knowledge Bay if you later delete the recording" describes the code as the brief states it; confirm it is intended, since a user may expect deleting a transcript to remove copies made from it. (b) "Sync is automatic whenever the feature is available to you" assumes the audio flag gate until release. (c) Deleted-id sentence says "removed from every device that syncs": a device that stays offline for over 90 days could keep it.
+
+### Owner decisions on the P1c legal text (17 Dec 2026)
+1. Knowledge Bay items stay after the transcript or recording is deleted: kept, as stated.
+2. "Available to you" gate wording kept.
+3. Offline caveat added: a device offline for more than 90 days may keep its copy until deleted there.
