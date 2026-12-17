@@ -2545,6 +2545,39 @@
     .home-recent .tutor-landing-card { padding: 14px 16px; }
   </style>
 
+  <style id="pdf-tools-css">
+    /* ───────── PDF TOOLS (#pdf): on-device only ───────── */
+    .pdf-wrap { display: grid; gap: 14px; max-width: 900px; }
+    .pdf-privacy { margin: 0; padding: 12px 14px; border: 1px solid rgba(44,95,45,0.35); border-radius: 12px; background: rgba(44,95,45,0.06); font-size: 14px; line-height: 1.45; color: #1a2e1c; overflow-wrap: anywhere; }
+    .pdf-drop { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 16px; background: white; border: 2px dashed rgba(44,95,45,0.4); border-radius: 14px; transition: background .2s, border-color .2s; }
+    .pdf-drop.is-over { border-color: #2c5f2d; background: rgba(44,95,45,0.06); }
+    .pdf-drop p { margin: 0; font-size: 14px; color: #1a2e1c; }
+    .pdf-drop .pdf-btn { min-height: 44px; }
+    .pdf-hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: rgba(26,46,28,0.72); overflow-wrap: anywhere; }
+    .pdf-msg { margin: 0; font-size: 13.5px; line-height: 1.45; color: #1a2e1c; overflow-wrap: anywhere; }
+    .pdf-msg[hidden], .pdf-pass[hidden], .pdf-note[hidden] { display: none; }
+    .pdf-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .pdf-file { background: white; border: 1px solid rgba(212,201,168,0.6); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+    .pdf-file-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+    .pdf-file-info { min-width: 0; display: grid; gap: 2px; }
+    .pdf-file-name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+    .pdf-file-meta { font-size: 12.5px; color: rgba(26,46,28,0.72); }
+    .pdf-note { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: #1a2e1c; overflow-wrap: anywhere; }
+    .pdf-note.is-warn { color: #6b4a00; }
+    .pdf-note.is-error { color: #7a1a1d; }
+    .pdf-pass { display: grid; gap: 8px; margin-top: 10px; }
+    .pdf-pass label { font-size: 13px; color: rgba(26,46,28,0.8); }
+    .pdf-pass input { width: 100%; font: inherit; padding: 9px 10px; min-height: 44px; border: 1px solid rgba(212,201,168,0.9); border-radius: 10px; box-sizing: border-box; }
+    .pdf-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pdf-row .studio-btn, .pdf-file-head .studio-btn { min-height: 44px; }
+    .pdf-thumbs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+    .pdf-thumb { content-visibility: auto; contain-intrinsic-size: auto 150px; min-width: 0; }
+    .pdf-thumb-box { position: relative; width: 100%; aspect-ratio: var(--pdf-ratio, 0.77); background: #f3efe0; border: 1px solid rgba(212,201,168,0.8); border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .pdf-thumb-box canvas { max-width: 100%; max-height: 100%; background: white; }
+    .pdf-thumb-n { display: block; margin-top: 3px; text-align: center; font-size: 12px; color: rgba(26,46,28,0.72); }
+    .pdf-btn:focus-visible, .pdf-pass input:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+  </style>
+
   <style id="ux-refresh">
     /* ═════ UX REFRESH: floating panels, shared bar height, soft corners, mobile ═════ */
     :root { --bar-h: 68px; --gap: 12px; --r-lg: 20px; --r-md: 14px; --line: rgba(212,201,168,0.55); --rail-w: 76px; }
@@ -3675,6 +3708,33 @@
           </div>
         </section>
 
+        <!-- ============ VIEW: PDF TOOLS (reachable by #pdf only until the operations land; runs on this device, no server) ============ -->
+        <section id="viewPdf" class="view">
+          <div class="view-header">
+            <div class="view-nav">
+              <button class="btn-nav" data-nav="home">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                Home
+              </button>
+            </div>
+            <div class="view-title-block">
+              <h2>PDF tools</h2>
+              <p>Open PDF files and look at their pages.</p>
+            </div>
+          </div>
+          <div class="pdf-wrap">
+            <p id="pdfPrivacy" class="pdf-privacy"><strong>Your files never leave this device.</strong> PDFs are opened here, in your browser. Nothing is uploaded, and nothing is sent to our server or to Google. The code that shows PDFs is downloaded once from a public code host (jsDelivr); your files are not.</p>
+            <div id="pdfDrop" class="pdf-drop">
+              <p>Drag PDF files here, or</p>
+              <button type="button" id="pdfPick" class="studio-btn primary pdf-btn">Choose PDF files</button>
+              <input id="pdfFile" type="file" accept="application/pdf,.pdf" multiple hidden />
+              <p id="pdfLimits" class="pdf-hint"></p>
+            </div>
+            <p id="pdfMsg" class="pdf-msg" role="status" aria-live="polite" hidden></p>
+            <ul id="pdfFiles" class="pdf-files" aria-label="Your PDF files"></ul>
+          </div>
+        </section>
+
         <!-- ============ VIEW: TUTOR ============ -->
         <section id="viewTutor" class="view">
           <!-- Tutor Landing Page -->
@@ -4681,6 +4741,7 @@
       viewTutor:            $('viewTutor'),
       viewStudio:           $('viewStudio'),
       viewAudio:            $('viewAudio'),
+      viewPdf:              $('viewPdf'),
       tutorLanding:         $('tutorLanding'),
       tutorLandingSearch:   $('tutorLandingSearch'),
       tutorLandingResults:  $('tutorLandingResults'),
@@ -8391,6 +8452,7 @@
       tutor:      { view: 'viewTutor' },
       studio:     { view: 'viewStudio' },
       audio:      { view: 'viewAudio' },
+      pdf:        { view: 'viewPdf' },
     };
 
     function parseHash() {
@@ -8440,7 +8502,7 @@
         pendingTutorMessageChatId = null;
       }
 
-      const viewKeys = ['viewHome', 'viewTool', 'viewKnowledge', 'viewTutor', 'viewReference', 'viewStudio', 'viewAudio'];
+      const viewKeys = ['viewHome', 'viewTool', 'viewKnowledge', 'viewTutor', 'viewReference', 'viewStudio', 'viewAudio', 'viewPdf'];
       const activeView = document.querySelector('.view.active');
       const nextView = dom[cfg.view];
 
@@ -8512,6 +8574,7 @@
       if (name !== 'studio' && studio.addOpen()) studio.closeAdd();
       if (name === 'studio') studio.show(arg).catch(err => console.warn('[STH] Study Studio view failed:', err));
       if (name === 'audio') audio.show(arg).catch(err => console.warn('[STH] Audio view failed:', err));
+      if (name === 'pdf') pdfTools.show(); else pdfTools.suspend();
 
       closeSidebar();
       if (!isTutor) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -21372,6 +21435,293 @@
     }
 
     // A startup problem after sign-in is never a wrong code
+    // ═══════════════════════════════════════════════════════════
+    // ─── PDF TOOLS (#pdf), PR-1: open, check and look at PDFs. Runs ONLY on this device: no n8n call, no upload, nothing stored (no storage key, no Drive). ───
+    // PDF.js 6.5.438, the "legacy" build (the modern one needs browser features only the newest Safari has; see docs/pdf-p3a-notes.md), is fetched from jsDelivr with an
+    // SRI check, turned into blob: URLs and run in a module worker. Only the library is ever requested from the network; file bytes go to the worker on this device.
+    // The numbers below are first guesses until they are measured on a mid-range Android phone and an iPhone.
+    // ═══════════════════════════════════════════════════════════
+    const PDFT_VERSION = '6.5.438';
+    const PDFT_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFT_VERSION}/legacy/build/`;
+    const PDFT_LIB = { url: `${PDFT_BASE}pdf.min.mjs`, sri: 'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe' };
+    const PDFT_WORKER = { url: `${PDFT_BASE}pdf.worker.min.mjs`, sri: 'sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+' };
+    const PDFT_LIMITS = {
+      softBytes: 50 * 1048576,       // a warning: slow, may fail on a phone
+      hardBytes: 150 * 1048576,      // not opened: the whole file has to fit in the browser's memory
+      totalBytes: 300 * 1048576,     // all open files together
+      canvasMaxPx: 16777216,         // iOS Safari: a canvas may not have more pixels than this (4096 x 4096)
+      canvasMaxSide: 16384,
+      thumbW: 160, thumbH: 224,      // CSS px; the canvas is drawn at up to 2x
+      liveMax: 60,                   // thumbnail canvases alive at once
+      maxImagePx: 16777216,          // PDF.js skips pictures bigger than this many pixels instead of decoding them
+    };
+    // The size a canvas of w x h px may have, or null when it would be beyond the canvas limit (never allocate then)
+    function pdfCanvasSize(w, h) {
+      w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h));
+      if (!Number.isFinite(w) || !Number.isFinite(h) || w > PDFT_LIMITS.canvasMaxSide || h > PDFT_LIMITS.canvasMaxSide || w * h > PDFT_LIMITS.canvasMaxPx) return null;
+      return { w, h };
+    }
+    // Thumbnail size for a page of vw x vh points: fits thumbW x thumbH (at up to 2x), always far below the canvas limit
+    function pdfThumbSize(vw, vh, dpr) {
+      const d = Math.min(2, Math.max(1, dpr || 1));
+      let scale = Math.min((PDFT_LIMITS.thumbW * d) / vw, (PDFT_LIMITS.thumbH * d) / vh);
+      if (!(scale > 0) || !Number.isFinite(scale)) scale = 0.1;
+      return { scale, size: pdfCanvasSize(vw * scale, vh * scale) };
+    }
+    const PDFT_POLYFILL = 'if(!Promise.withResolvers){Promise.withResolvers=function(){let resolve,reject;const promise=new this((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}}}\n';
+
+    const pdfTools = {
+      wired: false, files: [], seq: 0, lib: null, libP: null, worker: null, queue: [], busy: 0, live: 0, adding: Promise.resolve(), suspended: false,
+      stats: { rendered: 0, freed: 0, peakLive: 0 },
+      el: (id) => document.getElementById(id),
+      supported() {
+        try { new Function('class A{static{}}'); } catch { return false; } // the library is written with static blocks (Safari 16.4+)
+        return typeof Worker === 'function' && typeof fetch === 'function' && typeof URL.createObjectURL === 'function' && typeof IntersectionObserver === 'function';
+      },
+      async fetchVerified(f) {
+        const res = await fetch(f.url, { integrity: f.sri, mode: 'cors', credentials: 'omit' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      },
+      // Loads the library once: SRI-checked bytes -> blob: URL -> import(); the worker is a blob: module worker (a cross-origin worker is not allowed)
+      loadLib() {
+        if (this.libP) return this.libP;
+        this.libP = (async () => {
+          if (!this.supported()) throw Object.assign(new Error('old browser'), { pdfCode: 'old' });
+          if (!Promise.withResolvers) Promise.withResolvers = function () { let resolve, reject; const promise = new this((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+          const [libBuf, workerBuf] = await Promise.all([this.fetchVerified(PDFT_LIB), this.fetchVerified(PDFT_WORKER)]);
+          const libUrl = URL.createObjectURL(new Blob([libBuf], { type: 'text/javascript' }));
+          const workerUrl = URL.createObjectURL(new Blob([PDFT_POLYFILL, workerBuf], { type: 'text/javascript' }));
+          const lib = await import(libUrl);
+          const port = new Worker(workerUrl, { type: 'module' });
+          this.worker = new lib.PDFWorker({ port });
+          this.lib = lib;
+          return lib;
+        })().catch((e) => { this.libP = null; throw e && e.pdfCode ? e : Object.assign(new Error(String(e && e.message || e)), { pdfCode: 'lib' }); });
+        return this.libP;
+      },
+      wire() {
+        if (this.wired) return;
+        this.wired = true;
+        const drop = this.el('pdfDrop'), view = this.el('viewPdf'), input = this.el('pdfFile');
+        this.el('pdfLimits').textContent = `Files over ${Math.round(PDFT_LIMITS.softBytes / 1048576)} MB can be slow on a phone. Files over ${Math.round(PDFT_LIMITS.hardBytes / 1048576)} MB are not opened, because the whole file has to fit in your browser's memory.`;
+        this.el('pdfPick').addEventListener('click', () => input.click());
+        input.addEventListener('change', () => { const list = Array.from(input.files || []); input.value = ''; this.add(list); });
+        const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+        let depth = 0;
+        view.addEventListener('dragenter', (e) => { if (hasFiles(e)) { e.preventDefault(); depth++; drop.classList.add('is-over'); } });
+        view.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+        view.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) drop.classList.remove('is-over'); });
+        view.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; drop.classList.remove('is-over'); this.add(Array.from(e.dataTransfer.files || [])); });
+      },
+      show() { this.wire(); this.suspended = false; for (const f of this.files) this.observe(f); },
+      // Leaving the page: stop drawing and free every thumbnail canvas (the opened files stay)
+      suspend() {
+        if (!this.wired || this.suspended) return;
+        this.suspended = true;
+        for (const f of this.files) this.unobserve(f);
+      },
+      say(text) { const m = this.el('pdfMsg'); m.textContent = text; m.hidden = !text; },
+      isPdf(file) { return file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''); },
+      totalBytes() { return this.files.filter(f => f.status !== 'error').reduce((n, f) => n + f.size, 0); },
+      add(list) {
+        this.wire();
+        if (!list.length) return this.adding;
+        this.say('');
+        const rows = list.map((file) => this.newRow(file));
+        this.adding = this.adding.then(async () => { for (const row of rows) { if (this.files.includes(row) && row.status === 'queued') await this.open(row); } });
+        return this.adding;
+      },
+      // Checks that need no bytes: type, empty, hard limit, total. The row exists either way so the person sees what happened to each file.
+      newRow(file) {
+        const row = { id: `pdf${++this.seq}`, file, name: file.name || 'file', size: file.size || 0, status: 'queued', doc: null, task: null, pages: 0, thumbs: [], observer: null, note: '', noteKind: '', pass: null };
+        const L = PDFT_LIMITS;
+        let err = '';
+        if (!this.isPdf(file)) err = `${row.name} is not a PDF file. Only PDF files can be opened here.`;
+        else if (!row.size) err = `${row.name} is empty (0 bytes).`;
+        else if (row.size > L.hardBytes) err = `${row.name} is ${formatSize(row.size)}. Files over ${Math.round(L.hardBytes / 1048576)} MB are not opened here, because the whole file has to fit in your browser's memory.`;
+        else if (this.totalBytes() + row.size > L.totalBytes) err = `${row.name} was not opened: with the files already open it would be over ${Math.round(L.totalBytes / 1048576)} MB together. Remove a file first.`;
+        this.files.push(row);
+        if (err) { row.status = 'error'; row.note = err; row.noteKind = 'error'; }
+        else if (row.size > L.softBytes) { row.note = `This file is ${formatSize(row.size)}. It may be slow, and it may fail on a phone.`; row.noteKind = 'warn'; }
+        this.buildCard(row);
+        return row;
+      },
+      friendly(e) {
+        const n = e && e.name;
+        if (e && e.pdfCode === 'old') return 'This browser is too old to open PDFs here (it needs Safari or iOS 16.4, Chrome 100 or Firefox 100 or newer). Update it, or use another browser.';
+        if (e && e.pdfCode === 'lib') return 'The PDF viewer code could not be loaded. Check your internet connection and try again. Your file was not sent anywhere.';
+        if (n === 'InvalidPDFException' || n === 'FormatError') return 'This file is damaged, or it is not a real PDF, so it cannot be opened.';
+        if (n === 'MissingPDFException') return 'This file could not be read. It may have been moved or deleted.';
+        return 'This file could not be opened. It may be damaged or use a feature that is not supported here.';
+      },
+      async open(row) {
+        row.status = 'loading'; this.renderCard(row);
+        try {
+          const lib = await this.loadLib();
+          if (!this.files.includes(row)) return;
+          const bytes = new Uint8Array(await row.file.arrayBuffer());
+          if (!this.files.includes(row)) return;
+          const task = lib.getDocument({ data: bytes, worker: this.worker, enableXfa: true, isEvalSupported: false, maxImageSize: PDFT_LIMITS.maxImagePx, canvasMaxAreaInBytes: PDFT_LIMITS.canvasMaxPx * 4, verbosity: 0 });
+          row.task = task;
+          task.onPassword = (update, reason) => this.askPassword(row, update, reason === lib.PasswordResponses.INCORRECT_PASSWORD);
+          const doc = await task.promise;
+          if (!this.files.includes(row)) { task.destroy(); return; }
+          if (doc.isPureXfa) { throw Object.assign(new Error('xfa'), { name: 'XfaUnsupported' }); }
+          row.doc = doc; row.pages = doc.numPages; row.pass = null;
+          const first = await doc.getPage(1);
+          const vp = first.getViewport({ scale: 1 });
+          row.ratio = vp.width / vp.height;
+          first.cleanup();
+          row.status = 'ready';
+          this.renderCard(row);
+          this.observe(row);
+        } catch (e) {
+          if (!this.files.includes(row)) return;
+          row.status = 'error'; row.pass = null;
+          row.note = e && e.name === 'XfaUnsupported' ? 'This is an XFA form (a special Adobe form type). It cannot be opened here.' : `${row.name}: ${this.friendly(e)}`;
+          row.noteKind = 'error';
+          try { row.task && row.task.destroy(); } catch { /* gone */ }
+          row.task = null;
+          this.renderCard(row);
+        }
+      },
+      askPassword(row, update, wrong) {
+        row.status = 'locked'; row.pass = { update, wrong };
+        this.renderCard(row);
+        const input = document.querySelector(`[data-pdf-id="${row.id}"] .pdf-pass input`);
+        if (input) input.focus();
+      },
+      remove(row) {
+        this.unobserve(row);
+        this.files = this.files.filter(f => f !== row);
+        try { row.task && row.task.destroy(); } catch { /* gone */ }
+        row.doc = null; row.task = null;
+        const li = document.querySelector(`[data-pdf-id="${row.id}"]`);
+        if (li) li.remove();
+        this.say(`Removed ${row.name}.`);
+        const next = this.el('pdfPick'); if (next) next.focus();
+      },
+      buildCard(row) {
+        const li = document.createElement('li');
+        li.className = 'pdf-file'; li.dataset.pdfId = row.id;
+        li.innerHTML = `<div class="pdf-file-head"><div class="pdf-file-info"><span class="pdf-file-name"></span><span class="pdf-file-meta"></span></div><button type="button" class="studio-btn ghost pdf-btn pdf-remove">Remove</button></div>
+          <p class="pdf-note" role="status" hidden></p>
+          <form class="pdf-pass" hidden><label></label><input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" /><div class="pdf-row"><button type="submit" class="studio-btn primary pdf-btn">Unlock</button><button type="button" class="studio-btn pdf-btn pdf-pass-cancel">Cancel</button></div></form>
+          <ol class="pdf-thumbs" hidden></ol>`;
+        li.querySelector('.pdf-file-name').textContent = row.name;
+        const rm = li.querySelector('.pdf-remove');
+        rm.setAttribute('aria-label', `Remove ${row.name}`);
+        rm.addEventListener('click', () => this.remove(row));
+        const form = li.querySelector('.pdf-pass'), pass = form.querySelector('input'), labelEl = form.querySelector('label');
+        const pid = `${row.id}-pw`; pass.id = pid; labelEl.htmlFor = pid;
+        form.addEventListener('submit', (e) => { e.preventDefault(); if (!pass.value || !row.pass) return; const u = row.pass.update, v = pass.value; pass.value = ''; row.status = 'loading'; row.pass = null; this.renderCard(row); u(v); });
+        form.querySelector('.pdf-pass-cancel').addEventListener('click', () => { const name = row.name; this.remove(row); this.say(`${name} is locked and was not opened.`); });
+        this.el('pdfFiles').appendChild(li);
+        this.renderCard(row);
+      },
+      renderCard(row) {
+        const li = document.querySelector(`[data-pdf-id="${row.id}"]`);
+        if (!li) return;
+        const meta = li.querySelector('.pdf-file-meta'), note = li.querySelector('.pdf-note'), form = li.querySelector('.pdf-pass'), ol = li.querySelector('.pdf-thumbs');
+        meta.textContent = row.status === 'ready' ? `${row.pages} ${row.pages === 1 ? 'page' : 'pages'} \u00B7 ${formatSize(row.size)}` : row.status === 'loading' || row.status === 'queued' ? `${formatSize(row.size)} \u00B7 opening\u2026` : row.status === 'locked' ? `${formatSize(row.size)} \u00B7 locked` : formatSize(row.size);
+        note.hidden = !row.note;
+        note.textContent = row.note;
+        note.className = `pdf-note${row.noteKind ? ` is-${row.noteKind}` : ''}`;
+        note.setAttribute('role', row.noteKind === 'error' ? 'alert' : 'status');
+        form.hidden = row.status !== 'locked';
+        if (row.status === 'locked') {
+          form.querySelector('label').textContent = row.pass && row.pass.wrong ? 'That password did not work. Try again:' : `${row.name} is locked. Type its password:`;
+        }
+        if (row.status === 'ready' && !ol.dataset.built) {
+          ol.dataset.built = '1'; ol.hidden = false;
+          ol.style.setProperty('--pdf-ratio', String(Math.min(3, Math.max(0.33, row.ratio || 0.77)).toFixed(3)));
+          ol.setAttribute('aria-label', `Pages of ${row.name}`);
+          const frag = document.createDocumentFragment();
+          row.thumbs = [];
+          for (let i = 1; i <= row.pages; i++) {
+            const t = document.createElement('li');
+            t.className = 'pdf-thumb'; t.dataset.page = String(i);
+            t.innerHTML = '<div class="pdf-thumb-box"></div><span class="pdf-thumb-n"></span>';
+            t.querySelector('.pdf-thumb-n').textContent = `Page ${i}`;
+            frag.appendChild(t);
+            row.thumbs.push({ n: i, el: t, canvas: null, state: 'idle', task: null });
+          }
+          ol.appendChild(frag);
+        }
+      },
+      // ── lazy thumbnails: draw a page only near the screen, free it when it is far away ──
+      observe(row) {
+        if (row.status !== 'ready' || row.observer || this.suspended) return;
+        const ol = document.querySelector(`[data-pdf-id="${row.id}"] .pdf-thumbs`);
+        if (!ol) return;
+        const byEl = new Map(row.thumbs.map(t => [t.el, t]));
+        row.observer = new IntersectionObserver((entries) => {
+          for (const en of entries) { const t = byEl.get(en.target); if (!t) continue; if (en.isIntersecting) this.want(row, t); else this.release(row, t); }
+        }, { rootMargin: '400px 0px' });
+        for (const t of row.thumbs) row.observer.observe(t.el);
+      },
+      unobserve(row) {
+        if (row.observer) { row.observer.disconnect(); row.observer = null; }
+        for (const t of row.thumbs) this.release(row, t);
+      },
+      want(row, t) {
+        if (t.state !== 'idle') return;
+        t.state = 'queued';
+        this.queue.push({ row, t });
+        this.pump();
+      },
+      release(row, t) {
+        if (t.state === 'queued') { t.state = 'idle'; this.queue = this.queue.filter(q => q.t !== t); return; }
+        if (t.task) { try { t.task.cancel(); } catch { /* done */ } }
+        if (t.state === 'rendering') { t.state = 'idle'; t.cancelled = true; }
+        this.free(t);
+        if (t.state === 'done') t.state = 'idle';
+      },
+      free(t) {
+        if (!t.canvas) return;
+        t.canvas.width = 0; t.canvas.height = 0; // gives the memory back at once (Safari keeps big canvases alive otherwise)
+        t.canvas.remove(); t.canvas = null;
+        this.live--; this.stats.freed++;
+      },
+      pump() {
+        while (this.busy < 2 && this.live < PDFT_LIMITS.liveMax && this.queue.length) {
+          const { row, t } = this.queue.shift();
+          if (t.state !== 'queued' || !row.doc) continue;
+          this.busy++;
+          this.draw(row, t).finally(() => { this.busy--; this.pump(); });
+        }
+      },
+      async draw(row, t) {
+        t.state = 'rendering'; t.cancelled = false;
+        let page = null;
+        try {
+          page = await row.doc.getPage(t.n);
+          if (t.cancelled || t.state !== 'rendering') return;
+          const vp1 = page.getViewport({ scale: 1 });
+          const { scale, size } = pdfThumbSize(vp1.width, vp1.height, window.devicePixelRatio);
+          if (!size) { t.state = 'done'; return; } // would be beyond the canvas limit: leave the grey box
+          const canvas = document.createElement('canvas');
+          canvas.width = size.w; canvas.height = size.h;
+          canvas.setAttribute('aria-hidden', 'true');
+          this.live++; this.stats.peakLive = Math.max(this.stats.peakLive, this.live);
+          t.canvas = canvas;
+          t.task = page.render({ canvas, viewport: page.getViewport({ scale: size.w / vp1.width }) });
+          await t.task.promise;
+          t.task = null;
+          if (t.cancelled || t.state !== 'rendering') { this.free(t); return; }
+          t.el.querySelector('.pdf-thumb-box').appendChild(canvas);
+          t.state = 'done'; this.stats.rendered++;
+        } catch (e) {
+          t.task = null;
+          this.free(t);
+          if (t.state === 'rendering' && !t.cancelled) t.state = 'idle';
+        } finally {
+          if (page) { try { page.cleanup(); } catch { /* gone */ } }
+        }
+      },
+    };
+
     async function startApp() {
       try {
         await initAfterAuth();

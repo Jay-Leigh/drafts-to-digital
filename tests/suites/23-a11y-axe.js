@@ -7,7 +7,7 @@ const { suite, assert } = require('../lib/harness');
 const vendor = require('../lib/vendor');
 
 const t = suite('23-a11y-axe');
-const VIEWS = [['#home', 'home'], ['#tutor', 'tutor landing'], ['#studio', 'Study Studio'], ['#knowledge', 'Knowledge Bay'], ['#transcribe', 'transcribe'], ['#template', 'template'], ['#reviewer', 'reviewer']];
+const VIEWS = [['#home', 'home'], ['#tutor', 'tutor landing'], ['#studio', 'Study Studio'], ['#knowledge', 'Knowledge Bay'], ['#transcribe', 'transcribe'], ['#template', 'template'], ['#reviewer', 'reviewer'], ['#pdf', 'PDF tools']];
 const axePath = vendor.axePath();
 
 t.test('the viewport meta allows pinch zoom', async (h) => {
