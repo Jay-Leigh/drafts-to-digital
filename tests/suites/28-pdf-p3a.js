@@ -231,9 +231,12 @@ for (const width of [320, 390, 1280]) {
     await h.sleep(300);
     assert.ok(await app.page.evaluate(`(${noHScroll.replace(/^/, '() => ')})()`), `sideways scroll at ${width}px`);
     // keyboard: Tab from the pick button reaches Remove buttons and the password box; Enter on Choose opens the file chooser
+    // (the native file dialog is not used: under load Chromium sometimes does not report it to Playwright; what matters is that Enter on the button clicks the input)
+    await app.page.evaluate(() => { window.__inputClicks = 0; document.getElementById('pdfFile').addEventListener('click', (e) => { window.__inputClicks++; e.preventDefault(); }, true); });
     await app.page.focus('#pdfPick');
-    const [chooser] = await Promise.all([app.page.waitForEvent('filechooser'), app.page.keyboard.press('Enter')]);
-    assert.ok(chooser.isMultiple(), 'chooser allows several files');
+    await app.page.keyboard.press('Enter');
+    assert.equal(await app.page.evaluate(() => window.__inputClicks), 1, 'Enter on Choose PDF files opens the picker');
+    assert.equal(await app.page.evaluate(() => document.getElementById('pdfFile').multiple), true, 'the picker allows several files');
     const stops = [];
     for (let i = 0; i < 8; i++) { await app.page.keyboard.press('Tab'); stops.push(await app.page.evaluate(() => { const e = document.activeElement; return e.tagName + (e.type ? ':' + e.type : '') + ':' + (e.textContent || '').trim().slice(0, 12); })); }
     assert.ok(stops.some(s => /BUTTON.*Remove/.test(s)), `no Remove button in the tab order: ${stops}`);
