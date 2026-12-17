@@ -93,14 +93,14 @@ t.test('audio transcription text: anchors, links, markers, and no "not kept" cla
     for (const id of [...page.matchAll(/href="#([a-z0-9-]+)"/g)].map(m => m[1])) assert.ok(page.includes(`id="${id}"`), `in-page link #${id} has a target`);
     assert.ok(!/id="upcoming"/.test(page), 'no upcoming box (notice period waived)');
   }
-  assert.ok(priv.includes('<!-- VERIFY: n8n local test -->') && terms.includes('<!-- VERIFY: n8n local test -->'), 'VERIFY markers present until the n8n test is done');
+  assert.ok(priv.includes('<!-- VERIFY: Cloud Run /tmp type and CPU throttling not yet checked') && terms.includes('<!-- VERIFY: Cloud Run /tmp type and CPU throttling not yet checked'), 'VERIFY markers present until the Cloud Run /tmp and CPU facts are checked');
   assert.ok(priv.includes('<!-- OWNER: outside legal check before merge -->') && terms.includes('<!-- OWNER: outside legal check before merge -->'), 'OWNER markers on the recording-law sentences');
   const words = /\b(not kept|never stored|not stored|deleted immediately|keeps no (?:audio|copy|record))\b/i;
   for (const [name, page] of [['privacy', priv], ['terms', terms]]) {
     const plain = text(page.replace(/<!--[\s\S]*?-->/g, ' '));
     for (const m of plain.matchAll(/[^.]*\b(?:audio|recording|transcript)[^.]*\./gi)) assert.ok(!words.test(m[0]), `${name}: audio sentence claims non-retention: ${m[0].slice(0, 120)}`);
   }
-  assert.ok(/processed temporarily and deleted automatically|processes each part temporarily and deletes it automatically/i.test(text(priv)));
+  assert.ok(/deletes (?:it|that copy) automatically, normally within about 15 minutes/i.test(text(priv)));
   assert.ok(/24 hours/.test(text(priv)), 'privacy states the 24 hour result retention');
 });
 
