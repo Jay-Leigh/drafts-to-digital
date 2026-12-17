@@ -1,5 +1,5 @@
 -- money part only; sits after the v7 idempotency step 1 (keymismatch/duplicate) and the cap checks
-local function int(x) local n=tonumber(x) if not n or n~=n or n<0 or n>1e9 then return nil end return math.floor(n+0.5) end
+local function int(x) local n=tonumber(x) if not n or n~=n or n<0 or n>1e12 then return nil end return math.floor(n+0.5) end
 local now,R,sec,mem=int(ARGV[1]),int(ARGV[2]),int(ARGV[3]),ARGV[4]   -- mem = id:att:sid8:day:sec:R (R last)
 if not now or not R or not sec then return 'bad' end
 local ceil=int(redis.call('GET',KEYS[4]))

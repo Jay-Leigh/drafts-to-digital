@@ -1,6 +1,10 @@
-// Audio v9, "Audio - Parse": the Gemini answer (HTTP 200 body) to the stored result or a fixed error. Never throws, never logs or returns audio or text in errors.
-// Input: $json = {body, ctx:{k, split, dur, sec, cfgWeight}}. Output: {ok:true, result, alarms} | {ok:false, error:{code, retryable, reason}, billed, units, alarms}.
-const input = $input.first().json || {};
+// Audio v9, "Audio - Parse": the Gemini answer to the stored result or a fixed error. Never throws, never logs or returns audio or text in errors.
+// Input: $json = {body, ctx:{k, split, dur, sec, cfgWeight}, status?} (the unit tests), or the raw answer of "Audio - Call Gemini" (fullResponse: {statusCode, body}; a failed
+// call {error}), then ctx comes from "Audio - Build Request". Output: {ok:true, result, alarms} | {ok:false, error:{code, retryable, reason}, billed, units, alarms}.
+const raw = $input.first().json || {};
+let builtCtx;
+if (raw.ctx === undefined) { try { builtCtx = ($('Audio - Build Request').first().json || {}).ctx; } catch (e) { builtCtx = undefined; } }
+const input = raw.ctx !== undefined ? raw : { body: raw.body, status: raw.statusCode, ctx: builtCtx, http: true };
 const body = input.body && typeof input.body === 'object' ? input.body : {};
 const ctx = input.ctx || {};
 const dur = Number(ctx.dur) || 0;
@@ -16,10 +20,23 @@ if (model && !model.startsWith(AUDIO_PINNED_MODEL)) alarms.push('model_changed')
 const units = (outcome) => audioUnits({ outcome, sec: ctx.sec, model, usage: usageIn, cfgWeight: ctx.cfgWeight, audioFloorTok: floorTok });
 const fail = (code, reason, billed, retryable) => [{ json: { ok: false, error: { code, retryable, reason }, billed, units: units(billed ? 'billed' : 'unbilled'), alarms } }];
 
+// the HTTP status of the Gemini call (when there is one): only 200 carries an answer. 429, 400, 401/403/404 never started billing; no status (time-out, network) and 5xx may have.
+if (input.http === true || input.status !== undefined) {
+  const st = Number(input.status);
+  if (st !== 200) {
+    if (st === 429) return fail('STH-AI-429', 'rate', false, true);
+    if (st === 400) return fail('STH-AI-400', 'request', false, false);
+    if (st === 401 || st === 403 || st === 404) return fail('STH-AI-403', 'refused', false, false);
+    if (Number.isFinite(st) && st >= 500) return fail('STH-AI-503', 'upstream', true, true);
+    if (!Number.isFinite(st)) return fail('STH-AI-504', 'timeout', true, true);
+    return fail('STH-AI-500', 'status', true, true);
+  }
+}
 const cand = Array.isArray(body.candidates) ? body.candidates[0] : null;
 if ((body.promptFeedback && body.promptFeedback.blockReason) || !cand) return fail('STH-AI-451', 'blocked', false, false);
 const finish = cand.finishReason;
-if (['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'].includes(finish)) return fail('STH-AI-451', 'blocked', false, false);
+// the model may have generated (and been billed for) tokens before it stopped: metered from usageMetadata, or at R when there is none (design 3.4, owner decision 17 Dec); the person still gets STH-AI-451
+if (['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'].includes(finish)) return [{ json: { ok: false, error: { code: 'STH-AI-451', retryable: false, reason: 'blocked' }, billed: true, units: units('ok'), alarms } }];
 if (finish !== 'STOP' && finish !== 'MAX_TOKENS') return fail('STH-AI-452', 'finish', true, true);
 const parts = cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
 const text = parts.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join('').trim();

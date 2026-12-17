@@ -1455,6 +1455,126 @@ function buildV8(v7) {
   return JSON.parse(pinned);
 }
 
+// v9 = v8 (+ the v8.1 changes in it) + audio transcription (server side, background jobs only). It REPLACES v8 (import v9 instead of v8). Design: docs/design-audio-v9-server.md (v2, S1/S2/S3 sections),
+// docs/review-audio-v9-server.md. Everything not listed here is byte-for-byte v8. One new job mode `audio_transcribe` (one chunk = one job), one new op `audiobudget`, hello v 9 with caps.audio.
+function buildV9(v8) {
+  const wf = JSON.parse(JSON.stringify(v8));
+  const c = wf.connections;
+  const lua = (f) => src(f).replace(/\n+$/, '');
+  const audioLib = src('audio9.lib.js').replace(/\nif \(typeof module[^\n]*\n?$/, '\n');
+  const X = 16800, Y = 8600; // the audio branch sits in its own free area
+
+  // ── a. Job gateway: sid of the verified token, audio mode, hello v 9, audiobudget, the audio ADMIT route, the reject reason ──
+  const pick = byName(wf, 'Job - Pick Envelope');
+  pick.parameters.assignments.assignments[0].value = mustReplace(pick.parameters.assignments.assignments[0].value, 'jobs: $json.body.jobs })', "jobs: $json.body.jobs, sid: ($json.jwtPayload && typeof $json.jwtPayload.sid === 'string') ? $json.jwtPayload.sid : '' })");
+  pick.notes = 'Keeps only v, op, job, jobs of the request, plus (v9) the sid of the VERIFIED token (jwtPayload.sid, set by n8n, never by the client). The (possibly large) request body never enters the job gateway Code nodes.';
+  byName(wf, 'Job - Read Request').parameters.jsCode = src('job9-read-request.js');
+  byName(wf, 'Job - Plan').parameters.jsCode = audioLib + src('job9-plan.js');
+  byName(wf, 'Job - Status Reply').parameters.jsCode = src('job9-status-reply.js');
+  const ro = byName(wf, 'Job - Route Op');
+  for (const [i, nm] of [[9, 'audiocreate'], [10, 'audiobudget']]) {
+    if (ro.parameters.rules.values.length !== i) throw new Error('Job - Route Op: expected ' + i + ' rules before ' + nm);
+    const r = JSON.parse(JSON.stringify(ro.parameters.rules.values[0]));
+    r.conditions.conditions[0].id = uuid('Job - Route Op:' + nm);
+    r.conditions.conditions[0].rightValue = nm;
+    r.outputKey = nm;
+    ro.parameters.rules.values.push(r);
+  }
+
+  // ── b. ADMIT for audio: its own node (non-audio create still uses job7-admit.lua, untouched) ──
+  const admit = redisNode('Job - Audio Admit', `={{ ["EVAL", ${JSON.stringify(lua('job9-admit.lua'))}, String($json.keys.length), ...$json.keys, ...$json.argv] }}`, [15200, 5000 + 400], {
+    notes: 'ADMIT for one audio chunk (atomic, v9): idempotent create (as v7), cfg:audio_off, the audio slot (cfg:audio_max_running, default 1; it is also one bulk slot and one of the total), the day budget as a RESERVATION LEDGER (aud:rvz: live reserves + usage <= cfg:daily_units x cfg:bulk_ratio, fail closed when the ceiling is unset), the sign-in seconds a day (14,400), then the job record, both slots and sth:jobx:<execution> (job, attempt, mode, sid, day, seconds, reserve). A refusal is stored as a `rejected` record that the app learns by polling.',
+  });
+  admit.parameters.options.timeout = 5000;
+  wf.nodes.push(admit);
+  link(c, 'Job - Route Op', 'Job - Audio Admit', 9);
+  link(c, 'Job - Audio Admit', 'Job - Admit Result');
+
+  // ── c. Route by Mode: output 14 = audio_transcribe, the unknown-mode fallback moves to 15 ──
+  const rb = byName(wf, 'Route by Mode');
+  if (rb.parameters.rules.values.length !== 14) throw new Error('Route by Mode: expected 14 rules');
+  rb.parameters.rules.values.push({
+    conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 1 }, conditions: [{ id: uuid('route:audio_transcribe'), leftValue: '={{ $json.body.mode }}', rightValue: 'audio_transcribe', operator: { type: 'string', operation: 'equals', name: 'filter.operator.equals' } }], combinator: 'and' },
+  });
+  c['Route by Mode'].main[15] = c['Route by Mode'].main[14];
+  c['Route by Mode'].main[14] = [];
+  // Extract Scanned PDF Bytes drops the binary of the item; an audio request needs it (the chunk) in "Audio - Validate"
+  const ex = byName(wf, 'Extract Scanned PDF Bytes');
+  ex.parameters.jsCode = mustReplace(ex.parameters.jsCode, 'return [{ json: { ...item.json, body } }];', "return [{ json: { ...item.json, body }, ...(body.mode === 'audio_transcribe' ? { binary: item.binary } : {}) }]; // v9: the audio chunk travels on");
+
+  // ── d. The audio branch ──
+  const jobGate = ifNode('Audio - Job?', "={{ !!$json._job }}", [X, Y]);
+  jobGate.notes = 'audio_transcribe is a background-job mode only: a direct (synchronous) request is refused with STH-INPUT-400 job_only, a job run goes on.';
+  const validate = codeNode('Audio - Validate', audioLib + src('audio9-validate.js'), [X + 224, Y - 100], { notes: 'Every refusal before any money is spent on Gemini: the MP3 is walked frame by frame (MPEG-2 L3, 16 kHz, mono, 32 kbps, 144-byte frames, no tags, no Xing / Info / VBRI), the duration comes ONLY from the walked frames and must agree with the claimed seconds, and the request fields are checked strictly. A refusal is a fixed STH-AUD-413 with a reason; it never echoes bytes. Never throws.' });
+  const valid = ifNode('Audio - Valid?', '={{ $json.ok === true }}', [X + 448, Y - 100]);
+  const build = codeNode('Audio - Build Request', audioLib + src('audio9-build-request.js'), [X + 672, Y - 200], { notes: 'Builds the one Gemini request: inline audio (base64, at most 10 MB), the server-held prompt audio-2026-12-a, JSON schema, temperature 0, maxOutputTokens = min(24000, 16 x seconds). Returns only {geminiPayload, ctx}.' });
+  const mark = redisNode('Audio - Mark Gemini', `={{ ["EVAL", "if redis.call('EXISTS',KEYS[1])==1 then redis.call('HSET',KEYS[1],'gem',1) redis.call('EXPIRE',KEYS[1],ARGV[1]) end return 1", "1", "sth:job:" + $('Normalize Multipart Body').first().json._job.id, "259200"] }}`, [X + 896, Y - 200], {
+    notes: 'Sets gem=1 on the job record right before Gemini is asked. The error workflow meters R only when it is set (a run that fails earlier costs nothing). If this write fails the run stops here: no Gemini call without the mark.',
+  });
+  mark.onError = undefined; // a failed mark must stop the run (the error workflow then settles it at 0)
+  mark.parameters.options.timeout = 5000;
+  const callTpl = byName(wf, 'Call Gemini (Transcription, job)');
+  const call = {
+    parameters: {
+      method: 'POST', url: callTpl.parameters.url, authentication: 'genericCredentialType', genericAuthType: 'httpHeaderAuth', sendBody: true, specifyBody: 'json',
+      jsonBody: "={{ $('Audio - Build Request').first().json.geminiPayload }}",
+      options: { response: { response: { fullResponse: true, neverError: true } }, timeout: 280000 },
+    },
+    id: uuid('Audio - Call Gemini'), name: 'Audio - Call Gemini', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [X + 1120, Y - 200], credentials: callTpl.credentials, onError: 'continueRegularOutput',
+    notes: 'One call, no repeat inside the node (a repeat could be billed twice; the app retries the whole chunk, visibly). Model pinned in the URL: gemini-3.5-flash-lite. Time-out 280 s. Never errors: "Audio - Parse" turns a failure into a fixed code.',
+  };
+  const parse = codeNode('Audio - Parse', audioLib + src('audio9-parse.js'), [X + 1344, Y - 200], { notes: 'Gemini answer (or its failure) to the stored result or a fixed code with the units to meter. Never throws, never logs audio or text. Schema, clamps, loop test, 512 KB limit, truncated / empty answers.' });
+  const settle = codeNode('Audio - Settle', audioLib + src('audio9-settle.js'), [X + 1568, Y - 100], { notes: 'Builds the 9-key settle call (job9-store.lua): the actual units (or R for a billed failure, 0 for a refusal or an unbilled answer, which also gives the sign-in seconds back), the reservation released, the slots freed, the answer stored (24 h).' });
+  const refuse = codeNode('Audio - Direct Refuse', src('audio9-direct-refuse.js'), [X + 224, Y + 100], { notes: 'A direct (not a job) audio request: STH-INPUT-400 reason job_only.' });
+  const alarm = codeNode('Audio - Alarm', src('audio9-alarm.js'), [23712 + 224, 2112 + 160], { notes: 'After the answer is stored: tokens_mismatch / model_unknown / model_changed raise ONE short error (mailed to the owner). A normal chunk, any other mode and the error workflow end without an error.' });
+  wf.nodes.push(jobGate, validate, valid, build, mark, call, parse, settle, refuse, alarm);
+  link(c, 'Route by Mode', 'Audio - Job?', 14);
+  link(c, 'Audio - Job?', 'Audio - Validate', 0);
+  link(c, 'Audio - Job?', 'Audio - Direct Refuse', 1);
+  link(c, 'Audio - Direct Refuse', 'Job - Sync?');
+  link(c, 'Audio - Validate', 'Audio - Valid?');
+  link(c, 'Audio - Valid?', 'Audio - Build Request', 0);
+  link(c, 'Audio - Valid?', 'Audio - Settle', 1);
+  link(c, 'Audio - Build Request', 'Audio - Mark Gemini');
+  link(c, 'Audio - Mark Gemini', 'Audio - Call Gemini');
+  link(c, 'Audio - Call Gemini', 'Audio - Parse');
+  link(c, 'Audio - Parse', 'Audio - Settle');
+  link(c, 'Audio - Settle', 'Job - Store Outcome');
+  link(c, 'Job - Store Outcome', 'Audio - Alarm');
+
+  // ── e. Settle for everything: job9-store.lua (5 keys = job7-store.lua; 9 keys = the audio settle with the ledger and the marker) ──
+  const sto = byName(wf, 'Job - Store Outcome');
+  sto.parameters.jsonBody = `={{ ["EVAL", ${JSON.stringify(lua('job9-store.lua'))}, String($json.keys.length), ...$json.keys, ...$json.argv] }}`;
+  sto.notes = 'STORE (atomic). 5 keys: as v7. 9 keys (audio, v9): the settle marker sd<attempt> is taken FIRST, so a cancelled, stale, replayed or error-workflow settle meters exactly once; releases the ledger reservation, meters usage, refunds the sign-in seconds of an unbilled failure, then the v7 state logic.';
+
+  // ── f. Error workflow: the lookup also reads gem, audio jobs settle through the 9-key script ──
+  const el = byName(wf, 'Job - Error Lookup');
+  el.parameters.jsonBody = `={{ ["EVAL", ${JSON.stringify("local v=redis.call('GET',KEYS[1]) if not v then return false end local id=string.match(v,'^([^|]+)') if id and redis.call('HGET','sth:job:'..id,'gem') then return v..'|1' end return v")}, "1", "sth:jobx:" + String((($('Error Trigger').first().json || {}).execution || {}).id)] }}`;
+  el.notes = 'Maps the failed execution to its job: `jobId|attempt|mode` (audio: `jobId|attempt|mode|sid|day|seconds|R`, plus `|1` when Gemini may have been called).';
+  const isJob = byName(wf, 'Job - Error Is Job?');
+  isJob.parameters.conditions.conditions[0].leftValue = mustReplace(isJob.parameters.conditions.conditions[0].leftValue, "$json.result.split('|').length === 3", "$json.result.split('|').length >= 3");
+  const eo = byName(wf, 'Job - Error Outcome');
+  const oldEo = src('job-error-outcome.js');
+  if (!eo.parameters.jsCode.endsWith(oldEo)) throw new Error('Job - Error Outcome: unexpected tail');
+  eo.parameters.jsCode = eo.parameters.jsCode.slice(0, eo.parameters.jsCode.length - oldEo.length) + audioLib + '\n' + src('job9-error-outcome.js');
+
+  // ── g. Cancel frees the audio slot (the ledger member stays until settle); claim answers 404 for audio ──
+  const cancel = byName(wf, 'Job - Cancel');
+  cancel.parameters.jsonBody = `={{ $json.jobs.map((j) => ["EVAL", ${JSON.stringify(lua('job9-cancel.lua'))}, "4", j.job, j.jobr, "sth:jobs:run:audio", "sth:jobs:run:bulk", j.kh, String($json.now), String($json.rejectTtlS), j.id]) }}`;
+  cancel.notes = 'CANCEL: marks a running or rejected job cancelled (result discarded) when the key hash matches. An AUDIO chunk also frees its audio and bulk slots at once (v9); its ledger reservation stays until it settles, so a cancelled call is still metered once.';
+  const claim = byName(wf, 'Job - Claim');
+  claim.parameters.jsonBody = mustReplace(claim.parameters.jsonBody, JSON.stringify(lua('job-claim.lua')), JSON.stringify(lua('job9-claim.lua')));
+
+  // ── h. audiobudget ──
+  const bread = redisNode('Audio - Budget Read', `={{ ["EVAL", ${JSON.stringify(lua('audio9-budget.lua'))}, String($json.keys.length), ...$json.keys, ...$json.argv] }}`, [X, Y + 400], { notes: 'One read-only EVAL: today\'s usage, the ceiling, the ratio, the kill switches, the audio slot, the live reservations and this sign-in\'s seconds today. Display only: ADMIT decides.' });
+  bread.parameters.options.timeout = 5000;
+  wf.nodes.push(bread, codeNode('Audio - Budget Reply', src('audio9-budget-reply.js'), [X + 224, Y + 400], { notes: 'Answer to op audiobudget: {ok, v:9, audioOn, audioFree, bulkFree, audioWeight, bulkRemaining, audioSidSecondsLeft, maxOut, reason?}. Numbers and flags only.' }));
+  link(c, 'Job - Route Op', 'Audio - Budget Read', 10);
+  link(c, 'Audio - Budget Read', 'Audio - Budget Reply');
+
+  return wf;
+}
+
 const v1 = buildV1();
 const v2 = buildV2(v1);
 const v3 = buildV3(v2);
@@ -1462,7 +1582,9 @@ const v4 = buildV4(v3);
 const { wf: v5, libAll: v5Lib } = buildV5(v4);
 const { wf: v6, libAll: v6Lib } = buildV6(v5, v5Lib);
 const { wf: v7, libAll: v7Lib } = buildV7(v6, v6Lib);
-const v8 = applyExtraOrigin(buildV8(v7), 5); // built from the plain v7, before v7 itself gets the extra origin
+const v8plain = buildV8(v7); // built from the plain v7, before v7 itself gets the extra origin
+const v9 = applyExtraOrigin(buildV9(v8plain), 5); // built from the plain v8, before v8 itself gets the extra origin
+const v8 = applyExtraOrigin(v8plain, 5);
 applyExtraOrigin(v7, 4);
 const OUT = process.env.STH_OUT_DIR ? path.resolve(process.env.STH_OUT_DIR) : DIR; // tests build into a temp folder (the extra-origin build)
 fs.mkdirSync(OUT, { recursive: true });
@@ -1474,8 +1596,9 @@ fs.writeFileSync(path.join(OUT, 'sth-workflow-v5-flashcards.json'), JSON.stringi
 fs.writeFileSync(path.join(OUT, 'sth-workflow-v6-quiz.json'), JSON.stringify(v6, null, 2) + '\n');
 fs.writeFileSync(path.join(OUT, 'sth-workflow-v7-bundle.json'), JSON.stringify(v7, null, 2) + '\n');
 fs.writeFileSync(path.join(OUT, 'sth-workflow-v8-bundle.json'), JSON.stringify(v8, null, 2) + '\n');
+fs.writeFileSync(path.join(OUT, 'sth-workflow-v9-bundle.json'), JSON.stringify(v9, null, 2) + '\n');
 fs.mkdirSync(path.join(OUT, 'gen'), { recursive: true });
 fs.writeFileSync(path.join(OUT, 'gen', 'studio5.lib.js'), '// GENERATED by build.js (v5 Studio - Validate library): do not edit\n' + v5Lib);
 fs.writeFileSync(path.join(OUT, 'gen', 'studio6.lib.js'), '// GENERATED by build.js (v6 Studio - Validate library): do not edit\n' + v6Lib);
 fs.writeFileSync(path.join(OUT, 'gen', 'studio7.lib.js'), '// GENERATED by build.js (v7 Studio - Validate library): do not edit\n' + v7Lib);
-console.log('v8 nodes', v8.nodes.length, '|', 'v7 nodes', v7.nodes.length, '|', 'v6 nodes', v6.nodes.length, '|', 'v5 nodes', v5.nodes.length, '|', 'v4 nodes', v4.nodes.length, '|', 'v1 nodes', v1.nodes.length, 'v2 nodes', v2.nodes.length, 'v3 nodes', v3.nodes.length);
+console.log('v9 nodes', v9.nodes.length, '|', 'v8 nodes', v8.nodes.length, '|', 'v7 nodes', v7.nodes.length, '|', 'v6 nodes', v6.nodes.length, '|', 'v5 nodes', v5.nodes.length, '|', 'v4 nodes', v4.nodes.length, '|', 'v1 nodes', v1.nodes.length, 'v2 nodes', v2.nodes.length, 'v3 nodes', v3.nodes.length);

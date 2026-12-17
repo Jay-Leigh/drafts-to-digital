@@ -7,7 +7,7 @@ if ARGV[2]=='succeeded' then redis.call('SET',KEYS[2],ARGV[4],'EX',ARGV[6]) end
 redis.call('HSET',KEYS[1],'st',ARGV[2],'e',ARGV[3],'f',ARGV[5],'fa',ARGV[1],'rb',string.len(ARGV[4]))
 redis.call('EXPIRE',KEYS[1],ARGV[6]) redis.call('HINCRBY',KEYS[4],ARGV[2],1) redis.call('EXPIRE',KEYS[4],2592000) return 'stored'
 end
-local function int(x) local n=tonumber(x) if not n or n~=n or n<0 or n>1e9 then return nil end return math.floor(n+0.5) end
+local function int(x) local n=tonumber(x) if not n or n~=n or n<0 or n>1e12 then return nil end return math.floor(n+0.5) end
 local A=int(ARGV[8]) or int(ARGV[13]) or 0          -- junk A falls back to R, never to 0
 local sidsec=int(ARGV[10]) or 0
 redis.call('ZREM',KEYS[3],ARGV[7]) redis.call('ZREM',KEYS[5],ARGV[7])

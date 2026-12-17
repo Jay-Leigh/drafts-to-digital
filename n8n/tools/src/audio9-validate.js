@@ -3,6 +3,7 @@
 // Order: empty, files, (mime: informational), walk reasons, fields, mismatch, window.
 const item = $input.first();
 const json = item.json || {};
+// Two input shapes: {job, payload} (the unit tests) and the item of a job run ({body, _job}: the request body after "Normalize Multipart Body", and the server's own job record).
 const refuse = (reason) => [{ json: { ok: false, error: { code: 'STH-AUD-413', retryable: false, reason } } }];
 const files = Object.keys(item.binary || {});
 let buf = null;
@@ -14,12 +15,12 @@ const mimeOk = ['audio/mpeg', 'audio/mp3'].includes(item.binary.audio.mimeType);
 const walk = audioWalk(buf);
 if (!walk.ok) return refuse(walk.reason);
 
-let payload = json.payload;
+let payload = json.payload !== undefined ? json.payload : json.body;
 if (typeof payload === 'string') {
   if (payload.length > 16384) return refuse('fields');
   try { payload = JSON.parse(payload); } catch (e) { return refuse('fields'); }
 }
-const job = json.job || {};
+const job = json.job || (json._job ? { mode: json._job.mode, audio: { sec: json._job.audio && json._job.audio.sec } } : {});
 const sec = job.audio && job.audio.sec;
 const a = payload && payload.audio;
 const num = (x, max) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max;

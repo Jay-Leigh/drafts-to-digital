@@ -156,7 +156,17 @@ const refused = (r, reason) => r.ok === false && r.error.code === 'STH-AUD-413' 
   { const b = answer(good); b.modelVersion = 'gemini-9-pro'; r = await parse(b); t(r.ok && r.alarms.includes('model_unknown') && r.alarms.includes('model_changed') && r.result.usage.units > 38400 * 3, 'unknown model: alarms, 3.34 / 10 weights', r); }
   { const b = answer(good); b.modelVersion = 'gemini-3.1-flash-lite'; r = await parse(b); t(r.ok && r.alarms.includes('model_changed') && !r.alarms.includes('model_unknown'), 'known other model: model_changed only', r); }
   r = await parse({ promptFeedback: { blockReason: 'SAFETY' } }); t(r.ok === false && r.error.code === 'STH-AI-451' && r.billed === false && r.units === 0, 'blocked prompt: STH-AI-451, unbilled, 0 units', r);
-  r = await parse(answer(good, 'SAFETY')); t(r.error && r.error.code === 'STH-AI-451' && r.units === 0, 'finish SAFETY: blocked, 0 units', r);
+  r = await parse(answer(good, 'SAFETY')); t(r.error && r.error.code === 'STH-AI-451' && r.billed === true && r.units === Math.ceil(38400 + 100 + 8.33 * 3000), 'finish SAFETY: STH-AI-451, but metered from usageMetadata (design 3.4: tokens may have been billed)', r);
+  r = await parse({ modelVersion: 'gemini-3.5-flash-lite', candidates: [{ finishReason: 'RECITATION' }] }); t(r.error && r.error.code === 'STH-AI-451' && r.billed === true && r.units === 208366, 'finish RECITATION without usage: metered at R', r);
+  // the raw answer of the HTTP node: {statusCode, body}; ctx comes from "Audio - Build Request"
+  const http = async (statusCode, body, extra) => (await runCode(LIB + '\n' + src('audio9-parse.js'), { input: [{ json: { statusCode, body, ...(extra || {}) } }], nodes: { 'Audio - Build Request': [{ json: { ctx: { k: 2, split: false, dur: 1200, sec: 1200 } } }] } }))[0].json;
+  r = await http(200, answer(good)); t(r.ok && r.result.k === 2 && r.result.dur === 1200, 'HTTP 200 through the node: ctx taken from Audio - Build Request', r);
+  r = await http(429, {}); t(r.error.code === 'STH-AI-429' && r.error.retryable === true && r.billed === false && r.units === 0, 'HTTP 429: unbilled, retryable', r);
+  r = await http(400, {}); t(r.error.code === 'STH-AI-400' && r.error.retryable === false && r.billed === false && r.units === 0, 'HTTP 400: unbilled, not retryable', r);
+  for (const st of [401, 403, 404]) { r = await http(st, {}); t(r.error.code === 'STH-AI-403' && r.billed === false && r.units === 0, 'HTTP ' + st + ': unbilled STH-AI-403', r); }
+  for (const st of [500, 502, 503, 504]) { r = await http(st, {}); t(r.error.code === 'STH-AI-503' && r.error.retryable === true && r.billed === true && r.units === 208366, 'HTTP ' + st + ': billed at R', r); }
+  r = await http(undefined, undefined, { error: { message: 'timeout' } }); t(r.error.code === 'STH-AI-504' && r.billed === true && r.units === 208366, 'no status (time-out, network): STH-AI-504, billed at R', r);
+  r = await http(302, {}); t(r.error.code === 'STH-AI-500' && r.billed === true, 'any other status: STH-AI-500, billed at R', r);
   r = await parse(answer(good, 'OTHER')); t(r.error && r.error.code === 'STH-AI-452' && r.billed === true, 'finish OTHER: STH-AI-452 billed', r);
   r = await parse({}); t(r.ok === false && r.units === 0, 'empty body: refused, no throw', r);
   r = await runCode(LIB + '\n' + src('audio9-parse.js'), { input: [{ json: {} }] }); t(r[0].json.ok === false, 'no ctx, no body: no throw');

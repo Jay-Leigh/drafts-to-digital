@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuild v1..v8, validate, unit-test, then e2e against a local n8n 2.29.7 (mock Upstash/Gemini/DoH, real Redis 7 on :6390).
+# Rebuild v1..v9, validate, unit-test, then e2e against a local n8n 2.29.7 (mock Upstash/Gemini/DoH, real Redis 7 on :6390).
 # needs: redis-server on 6390 (e2e) and 6391 (Lua unit tests), node e2e/mock.js running, /etc/hosts alias "127.0.0.1 a.pub.test" (scrape tests)
 cd "$(dirname "$0")"
 REPO="$(cd .. && pwd)"
@@ -7,6 +7,8 @@ node build.js && node validate.js | tail -1 || exit 1
 for v in v1-additive v2-enforce v3-studio v4-jobs v5-flashcards v6-quiz; do cmp sth-workflow-$v.json $REPO/sth-workflow-$v.json || { echo "$v changed"; exit 1; }; done
 cmp sth-workflow-v7-bundle.json $REPO/sth-workflow-v7-bundle.json || { echo 'v7 changed (it must stay byte-identical: rollback copy)'; exit 1; }
 cp sth-workflow-v8-bundle.json $REPO/sth-workflow-v8-bundle.json
+# v9 (audio): the committed copy is the extra-origin build (STH_EXTRA_ORIGIN=https://studenttools.jelliapps.com node build.js)
+node tests/t-v9-audio.js && node tests/t-v9-redis.js && node tests/t-v9.js || exit 1
 node tests/t-safefetch.js && node tests/t-other.js && node tests/t-studio.js && node tests/t-jobs.js || exit 1
 # v5 unit tests, and the v3/v4 suites against v5 (everything v4 asserts must still hold)
 node tests/t-flashcards.js || exit 1

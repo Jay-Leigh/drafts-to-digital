@@ -115,4 +115,22 @@ function audioHasLoop(words) {
   }
   return false;
 }
-if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { AUDIO_FRAME_BYTES, AUDIO_FRAME_SEC, AUDIO_MIN_FRAMES, AUDIO_MAX_FRAMES, AUDIO_MAX_SEC, AUDIO_PINNED_MODEL, AUDIO_TOKENS_PER_SEC, audioInt, audioWeights, audioMaxOut, audioReserve, audioUnits, audioWalk, audioSecondsOk, audioHasLoop });
+// The 9-key settle call of job9-store.lua (design 3.3), shared by "Audio - Settle" (normal end) and "Job - Error Outcome" (the error workflow).
+// job: {id, attempt, sid, day (the admit day), sec, R, member, ttlS}. state 'succeeded' | 'failed'; err {code, reason}; result: the JSON text (succeeded only);
+// A: the units to meter (null = R); sidRefund: sign-in seconds to give back (only for an unbilled failure). Money is charged to the settle day, the refund goes to the admit day.
+function audioDay(ms) { return new Date(ms).toISOString().slice(0, 10).replace(/-/g, ''); }
+function audioStoreCall(job, state, err, result, A, sidRefund, now) {
+  const code = err && typeof err.code === 'string' && /^STH-[A-Z]{2,10}-\d{3}$/.test(err.code) ? err.code : 'STH-SRV-500';
+  const e = { code };
+  if (err && typeof err.reason === 'string' && /^[a-z0-9_]{1,40}$/.test(err.reason)) e.reason = err.reason;
+  const today = audioDay(now);
+  const units = audioInt(A);
+  return {
+    state,
+    code: state === 'failed' ? code : '',
+    keys: ['sth:job:' + job.id, 'sth:jobr:' + job.id, 'sth:jobs:run:audio', 'sth:jobs:n:' + today, 'sth:jobs:run:bulk', 'aud:rvz', 'usage:' + today, 'aud:sid:' + job.sid + ':' + job.day, 'aud:n:' + today],
+    argv: [job.attempt, state, state === 'failed' ? JSON.stringify(e) : '', state === 'succeeded' ? result : '', now, job.ttlS, job.id + ':' + job.attempt, units === null ? '' : units, job.member, audioInt(sidRefund) || 0, '', 86400, job.R],
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { AUDIO_FRAME_BYTES, AUDIO_FRAME_SEC, AUDIO_MIN_FRAMES, AUDIO_MAX_FRAMES, AUDIO_MAX_SEC, AUDIO_PINNED_MODEL, AUDIO_TOKENS_PER_SEC, audioInt, audioWeights, audioMaxOut, audioReserve, audioUnits, audioWalk, audioSecondsOk, audioHasLoop, audioDay, audioStoreCall });
