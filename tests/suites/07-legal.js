@@ -81,4 +81,27 @@ t.test('storage keys the app writes versus the keys privacy.html names', async (
   assert.ok(dbs.length >= 3, 'the app\'s IndexedDB databases were created');
 });
 
+t.test('audio transcription text: anchors, links, markers, and no "not kept" claim', async (h) => {
+  const priv = fs.readFileSync(path.join(__dirname, '..', '..', 'privacy.html'), 'utf8');
+  const terms = fs.readFileSync(path.join(__dirname, '..', '..', 'terms.html'), 'utf8');
+  assert.equal((priv.match(/id="audio"/g) || []).length, 1, 'privacy.html has one #audio anchor');
+  assert.ok(/<h3 id="audio">Audio transcription<\/h3>/.test(priv));
+  assert.ok(/id="in-short"/.test(terms) && /<strong>Recordings\.<\/strong>/.test(terms) && /<strong>Audio transcription\.<\/strong>/.test(terms), 'terms.html has the recordings and availability paragraphs');
+  for (const l of ['terms.html#availability', 'terms.html#ai']) assert.ok(priv.includes(l), `privacy.html links ${l}`);
+  assert.ok(terms.includes('privacy.html#audio'), 'terms.html links privacy.html#audio');
+  for (const page of [priv, terms]) {
+    for (const id of [...page.matchAll(/href="#([a-z0-9-]+)"/g)].map(m => m[1])) assert.ok(page.includes(`id="${id}"`), `in-page link #${id} has a target`);
+    assert.ok(!/id="upcoming"/.test(page), 'no upcoming box (notice period waived)');
+  }
+  assert.ok(priv.includes('<!-- VERIFY: n8n local test -->') && terms.includes('<!-- VERIFY: n8n local test -->'), 'VERIFY markers present until the n8n test is done');
+  assert.ok(priv.includes('<!-- OWNER: outside legal check before merge -->') && terms.includes('<!-- OWNER: outside legal check before merge -->'), 'OWNER markers on the recording-law sentences');
+  const words = /\b(not kept|never stored|not stored|deleted immediately|keeps no (?:audio|copy|record))\b/i;
+  for (const [name, page] of [['privacy', priv], ['terms', terms]]) {
+    const plain = text(page.replace(/<!--[\s\S]*?-->/g, ' '));
+    for (const m of plain.matchAll(/[^.]*\b(?:audio|recording|transcript)[^.]*\./gi)) assert.ok(!words.test(m[0]), `${name}: audio sentence claims non-retention: ${m[0].slice(0, 120)}`);
+  }
+  assert.ok(/processed temporarily and deleted automatically|processes each part temporarily and deletes it automatically/i.test(text(priv)));
+  assert.ok(/24 hours/.test(text(priv)), 'privacy states the 24 hour result retention');
+});
+
 t.run();

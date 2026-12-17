@@ -12,6 +12,7 @@ const HOST = 'n8n-67295956827.africa-south1.run.app';
 const SECRET = 'fake-test-secret-not-a-real-key';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-max-age': '600' };
 const MODES_V7 = ['tutor', 'studio_mindmap', 'studio_flashcards', 'studio_quiz', 'studio_infographic', 'studio_slides', 'studio_digest', 'transcribe', 'template', 'reviewer'];
+const MODES_V9 = [...MODES_V7, 'audio_transcribe'];
 const MODES_V6 = ['tutor', 'studio_mindmap', 'studio_flashcards', 'studio_quiz'];
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
@@ -36,11 +37,19 @@ function parseMultipart(buf, boundary) {
   return parts;
 }
 
+// A lecture of one line every 10 s ("line <global second>"), speakers A and B taking turns. The chunk answer holds the lines inside its window (lead and tail lines marked ctx),
+// timed from the start of the chunk file. offset: seconds the model's clock is out.
+function audioAnswer(body, offset = 0) {
+  const a = body.audio || {}, base = a.startSec - a.leadSec, end = a.startSec + a.lenSec + a.tailSec, segments = [];
+  for (let t = Math.ceil(Math.max(0, base) / 10) * 10; t < end; t += 10) segments.push({ start: t - base + offset, end: t - base + 8 + offset, speaker: (t / 10) % 2 ? 'B' : 'A', text: `line ${t} about topic ${t / 10}`, lang: 'en', ...(t < a.startSec || t >= a.startSec + a.lenSec ? { ctx: true } : {}) });
+  return { ok: true, mode: 'audio_transcribe', k: a.k, split: !!a.split, dur: a.leadSec + a.lenSec + a.tailSec, language: 'en', speakers: [{ id: 'A', description: 'lecturer, calm' }, { id: 'B', description: 'student, quick' }], segments, usage: { inputTokens: Math.round(32 * (a.leadSec + a.lenSec + a.tailSec)), outputTokens: segments.length * 20, thinkingTokens: 0, calls: 1 } };
+}
+
 class FakeN8n {
   // v: 7 (default), 8 (renewal + claim / collected) or 0 for a v6 server (its hello has no v and no caps)
   constructor(o = {}) {
     this.v = o.v === undefined ? 7 : o.v;
-    this.modes = o.modes || (this.v >= 7 ? MODES_V7 : MODES_V6);
+    this.modes = o.modes || (this.v >= 9 ? MODES_V9 : this.v >= 7 ? MODES_V7 : MODES_V6);
     this.caps = { maxSources: 15, tools: ['mindmap', 'flashcards', 'quiz', 'infographic', 'slides', 'digest'], maxParts: 16, partMaxTokens: 200000, reduceMaxTokens: 300000, jobCap: 4, bulkCap: 2, reserve: 2, ...(o.caps || {}) };
     this.jobsEnabled = o.jobsEnabled !== false;
     this.code = 'fake-access-code';
@@ -71,6 +80,10 @@ class FakeN8n {
     this.statusFailures = 0; // the next n status/result/ack calls get a 503
     this.networkFailures = 0; // the next n requests (any endpoint but auth) are cut
     this.helloStatus = 200;
+    // v9 (audio): what the hello's caps.audio says, the audiobudget answer, and the drift (s) the fake's clock puts on each chunk answer
+    this.audioCaps = { maxSeconds: 10800, chunkMaxSeconds: 1872, chunkMaxFrames: 52000, chunkMaxBytes: 7488000, tokensPerSec: 32, mime: 'audio/mpeg', frame: 'mpeg2-l3-16000-mono-32k', langs: ['und', 'en', 'af'], ...(o.audioCaps || {}) };
+    this.audioBudget = { ok: true, v: 9, audioOn: true, audioFree: true, bulkFree: true, audioWeight: 1, bulkRemaining: 60e6, audioSidSecondsLeft: 14400, maxOut: 65000, ...(o.audioBudget || {}) };
+    this.audioOffsetSec = 0;
     this.enforceCaps = !!o.enforceCaps; // like the server: at most caps.bulkCap bulk jobs and caps.jobCap jobs running; one more is refused as busy
     this.createDelay = 0; // ms the answer to a job create is held back (the job exists on the server meanwhile)
     this.seq = 0;
@@ -143,6 +156,7 @@ class FakeN8n {
     if (m === 'template') return { text: '# Template\nSection one' };
     if (m === 'reviewer') return { text: '# Review\nGood work' };
     if (m === 'ping') return { ok: true };
+    if (m === 'audio_transcribe') return audioAnswer(body, this.audioOffsetSec);
     if (m.startsWith('studio_')) return fx.studioAnswer(body);
     return { ok: false, error: { code: 'STH-SRV-500' } };
   }
@@ -260,8 +274,12 @@ class FakeN8n {
     if (body.op === 'status' && !list.length) {
       if (this.helloStatus !== 200) return send(this.helloStatus, { message: 'no' });
       const hello = { ok: true, jobsEnabled: this.jobsEnabled, modes: this.modes, now: this.now() };
-      if (this.v) { hello.v = this.v; hello.caps = this.v >= 8 ? { ...this.caps, claimLeaseS: Math.round(this.claimLeaseMs / 1000) } : this.caps; }
+      if (this.v) { hello.v = this.v; hello.caps = this.v >= 8 ? { ...this.caps, claimLeaseS: Math.round(this.claimLeaseMs / 1000), ...(this.v >= 9 ? { audio: this.audioCaps } : {}) } : this.caps; }
       return send(200, hello);
+    }
+    if (body.op === 'audiobudget') {
+      if (this.v < 9) return send(200, { ok: false, error: { code: 'STH-INPUT-400' } });
+      return send(200, this.audioBudget);
     }
     if (body.op === 'budget') {
       if (this.budgetStatus !== 200) return send(this.budgetStatus, { message: 'no' });
@@ -340,4 +358,4 @@ class FakeN8n {
   }
 }
 
-module.exports = { FakeN8n, HOST, MODES_V7, MODES_V6, sleep, parseMultipart, CORS };
+module.exports = { FakeN8n, audioAnswer, HOST, MODES_V7, MODES_V9, MODES_V6, sleep, parseMultipart, CORS };

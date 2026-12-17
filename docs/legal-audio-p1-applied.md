@@ -1,0 +1,54 @@
+# Audio transcription legal text: what was applied
+
+Branch `claude/audio-legal`. Source: `docs/legal-audio-p1-draft.md` (sections 2 and 3) on `claude/audio-p1-1796848901`, design-audio-p1 v2, design-audio-v9-server v2. Drafting support, not legal advice.
+
+## Framing (owner, 17 Dec)
+The notice period is waived for audio. The text is written in the present tense as a feature of the service. There is no `#upcoming` box, no in-app banner, no `index.html` change. `TERMS_VERSION` is NOT changed and the meta lines ("Effective 10 December 2026") are NOT changed: suite 07 ties them together.
+
+**Release-day step (the only one):** the owner bumps `TERMS_VERSION` in `index.html` and the "Effective / Last updated" meta line in both pages to the same new date (this forces re-acceptance). Merge only after the n8n retention test and the outside legal check below.
+
+## Files changed
+- `privacy.html`: In short bullet; new `<h3 id="audio">Audio transcription</h3>` (steps, other people's voices, children and sensitive recordings, limits, retention in one place); two data-table rows plus a per-sign-in counter row; section 3 paragraph; section 4 appdata note; section 5 paragraphs (Gemini, Cloud Run, Upstash, Drive, jsDelivr libraries); section 8 delete bullet; section 14 Redis rows, browser storage (`sth_audio`, audio parts in `sth_jobs`), Drive paragraph; edits to existing sentences (files row, pickup list, background answer, History expiry, direct fallback, "keeps running after you close", server deletion bullet, hidden Drive data bullet, "handwriting transcription" naming).
+- `terms.html`: In short bullet; section 2 feature list; section 7 Recordings; section 8 audio accuracy paragraph; section 9 three prohibited uses; section 10 Audio transcription availability paragraph; section 11 data removal.
+- `tests/suites/07-legal.js`: new test (anchor `#audio`, links, no upcoming box, VERIFY/OWNER markers present, no "not kept / never stored / not stored / deleted immediately / keeps no ..." in any audio/recording/transcript sentence, retention wording and 24 hours present). The existing "notice banner removed" assertion still holds.
+
+## Retention wording used (owner decision 3)
+"Processed temporarily and deleted automatically" for the audio part on the server; finished transcript part at most 24 h on Upstash (or until collected), state note at most 72 h; playback copy and transcript on the device until deleted; Google logs prompts for a limited, unstated time. No sentence says audio is "not kept" or deleted immediately.
+
+## Markers left in the text
+- `<!-- VERIFY: n8n local test -->`: privacy in-short, `#audio` (server step), data row 1, terms section 10. Remove when the n8n binary-mode / `kill -9` / memory checks pass (design v9 section 5).
+- `<!-- OWNER: outside legal check before merge -->`: the South African recording-law sentence, in privacy `#audio` and terms section 7 (kept as drafted, no statutes cited).
+- `<!-- VERIFY: payload carries no fileName or title -->`, `<!-- VERIFY: confirm no audio entry is written to sth-jobs-v1.json -->`, `<!-- VERIFY: counter lifetime / sign-in id in the v9 build -->` (twice), `<!-- VERIFY: final list of pinned libraries ... -->`, `<!-- VERIFY: suite 07 key scan after the P1a client build -->`.
+
+## The 16 flagged inconsistencies
+1. Model name: already fixed on main (privacy names `gemini-3.5-flash-lite`). Audio text uses the same. Resolved.
+2. "Server keeps no files" depends on n8n binary mode: audio text says "processed temporarily and deleted automatically" + VERIFY. Existing sentences about other features untouched.
+3. Per-sign-in counter vs "not linked to anyone": new row says it is filed under a random sign-in id, linked to a sign-in but not a name; the existing "not linked" sentence stays for service-wide counters. Resolved.
+4. "Keeps running after you close the app": exception for audio added in the background paragraphs, `#audio` Limits and terms section 10. Resolved.
+5. "Sent directly" fallback: exception for audio added in both privacy places and terms 10 (audio waits). Resolved.
+6. Pickup list: "audio transcription" added to the not-collected list; VERIFY that no audio entry is written to `sth-jobs-v1.json`.
+7. File name sent to Google: audio text says no file name is sent, with VERIFY (existing PDF wording unchanged).
+8. No 48 h Gemini copy for audio: stated in section 5 paragraph.
+9. History 30 days vs transcripts: "audio transcripts do not expire" added next to the History expiry sentence.
+10. Safari eviction: covered in `#audio`; section 8 sentence unchanged.
+11. Consent record location: `#audio` says the tick is kept on the device and the server does not check it.
+12. Section 3 blanket acceptance of special personal information: NOT changed, owner question (a).
+13. No conflict.
+14. Naming: "handwriting transcription" used in the background sentences and `#audio`; the app UI still says "Transcribe" until the client PR renames it (owner question (b)).
+15. Sync-file unknown-field passthrough (M6) must merge before the client writes `audio`: release dependency, no text change.
+16. Dates: version bump at release forces re-acceptance (release-day step above).
+
+## Questions for the owner
+a. Tighten privacy section 3 so the "you accept processing" sentence does not read as blanket consent for children's, health or research recordings (item 12)?
+b. The old tool's UI label: rename "Transcribe" to "Handwriting transcription" in the client at the same release (item 14)? Terms already say "Handwriting transcription".
+c. Section 4's Limited Use wording and the "Sync file in your Google Drive" data row were not edited (new rows and section 14 cover audio); say if you want the sentence added there too.
+d. Outside check of the recording-law sentence (the OWNER marker) before merge.
+e. Facts the VERIFY markers depend on: n8n binary mode and deletion, the payload file name, the audio counter name and lifetime (design says 2 days), the final pinned-library list, no audio entry in `sth-jobs-v1.json`.
+
+Suite 07 warns "privacy.html names sth_audio, which the page does not contain": expected until the audio client (P1a) merges.
+
+## Owner answers (17 Dec 2026)
+1. Privacy section 3 and the Children and sensitive recordings paragraph tightened: processing is only as described and never replaces consent the law requires; the user stays responsible. Applied.
+2. Rename the app's "Transcribe" button and labels to "Handwriting transcription" at the audio release (client change, separate small PR at release; the legal text already uses the new name). Open.
+3. The Drive sync row now names audio transcripts (separate hidden file per recording; the recording itself is not synced). Applied.
+4. Outside legal check of the recording-law sentence: owner confirmed it will be done; merge waits for it.
