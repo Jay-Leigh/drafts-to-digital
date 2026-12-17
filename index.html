@@ -3096,7 +3096,7 @@
       </div>
 
       <div class="sidebar-legal">
-        <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a><span aria-hidden="true">&middot;</span><a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>
+        <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a><span aria-hidden="true">&middot;</span><a href="terms.html" target="_blank" rel="noopener">Terms of Service</a><span aria-hidden="true">&middot;</span><a href="third-party-notices.html" target="_blank" rel="noopener">Third-party notices</a>
       </div>
     </aside>
 
@@ -4199,8 +4199,22 @@
     function storageRemove(key) { try { localStorage.removeItem(key); } catch { /* storage blocked */ } }
 
     let storageNoteDismissed = false;
+    let storageMemoryOnly = false; // chats / Knowledge Bay could not be written: they live in memory until the tab closes
+    const STORAGE_NOTE_BASE = 'Your browser is blocking storage, so you will need to enter the code and tick the box on each visit, and your work may not be saved on this device.';
+    const STORAGE_NOTE_MEMORY = 'Your browser is blocking storage, so your chats and Knowledge Bay files are kept only until you close or reload this tab. Allow site data for this site to keep them.';
     function showStorageNote() {
-      if (!storageNoteDismissed) document.getElementById('storageNote').hidden = false;
+      const note = document.getElementById('storageNote');
+      const span = note.querySelector('span');
+      if (span) span.textContent = storageMemoryOnly ? STORAGE_NOTE_MEMORY : STORAGE_NOTE_BASE;
+      if (!storageNoteDismissed) note.hidden = false;
+    }
+    // A write the browser refuses on principle (storage blocked), as opposed to a full disk (quota): the app carries on in memory and says so once
+    function isStorageBlockedError(err) {
+      return !!err && (['SecurityError', 'InvalidStateError', 'NotAllowedError'].includes(err.name) || /No available storage method/i.test(String(err.message || '')));
+    }
+    function noteMemoryOnly() {
+      storageMemoryOnly = true;
+      showStorageNote();
     }
 
     // Everything behind the gate stays out of the tab order until unlock
@@ -5109,28 +5123,14 @@
       if (!_historyCurrentEntry) return;
       const entry = _historyCurrentEntry;
       try {
-        const token = await ensureGoogleToken();
         const meta  = MODE_META[entry.mode];
         const title = exportDocTitle(meta?.resultTitle || entry.mode, entry.timestamp);
-        const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title }),
-        });
-        if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
-        const doc = await createRes.json();
-        recordCreatedDoc(doc.documentId, title);
         const requests = ['template', 'reviewer'].includes(entry.mode)
           ? markdownToDocsRequests(entry.resultText)
           : [{ insertText: { location: { index: 1 }, text: entry.resultText } }];
-        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${doc.documentId}:batchUpdate`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requests }),
-        });
-        if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
+        const docId = await docsCreateAndFill(title, requests);
         showToast('Exported to Google Docs!');
-        window.open(`https://docs.google.com/document/d/${doc.documentId}/edit`, '_blank');
+        openExportedDoc(docId);
       } catch (err) {
         if (err.googleAuthHandled) return;
         handleAppError('Couldn\u2019t create Google Doc. Check permissions and try again.', err);
@@ -5175,6 +5175,8 @@
         document.getElementById('confirmOk').textContent = okLabel;
         const overlay = document.getElementById('confirmOverlay');
         overlay.classList.add('open');
+        const previousFocus = document.activeElement;
+        document.getElementById('confirmCancel').focus(); // the safe choice has focus
 
         const cleanup = (result) => {
           overlay.classList.remove('open');
@@ -5182,6 +5184,7 @@
           cancelBtn.removeEventListener('click', onCancel);
           overlay.removeEventListener('click', onBackdrop);
           document.removeEventListener('keydown', onKey);
+          if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus();
           resolve(result);
         };
 
@@ -5190,7 +5193,7 @@
         const onOk      = () => cleanup(true);
         const onCancel  = () => cleanup(false);
         const onBackdrop = (e) => { if (e.target === overlay) cleanup(false); };
-        const onKey     = (e) => { if (e.key === 'Escape') cleanup(false); if (e.key === 'Enter') cleanup(true); };
+        const onKey     = (e) => { if (e.key === 'Escape') cleanup(false); if (e.key === 'Enter' && !(e.target instanceof Element && e.target.closest('#confirmOverlay button'))) cleanup(true); };
 
         okBtn.addEventListener('click', onOk);
         cancelBtn.addEventListener('click', onCancel);
@@ -7532,6 +7535,7 @@
             this.rev = rev;
           });
         } catch (err) {
+          if (isStorageBlockedError(err)) { noteMemoryOnly(); return; } // kept in memory for this visit
           throw new AppError('STORE-507', { safeMessage: err && err.name ? `Storage write failed (${err.name})` : 'Storage write failed' });
         }
         tabSync.post('kb');
@@ -9863,25 +9867,9 @@
         const { mode, text } = snap;
         const meta = MODE_META[mode];
         const title = exportDocTitle(meta.resultTitle);
-
-        const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title }),
-        });
-        if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
-        const doc = await createRes.json();
-        recordCreatedDoc(doc.documentId, title);
-
-        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${doc.documentId}:batchUpdate`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requests: ['template', 'reviewer'].includes(mode) ? markdownToDocsRequests(text) : [{ insertText: { location: { index: 1 }, text } }] }),
-        });
-        if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
-
+        const docId = await docsCreateAndFill(title, ['template', 'reviewer'].includes(mode) ? markdownToDocsRequests(text) : [{ insertText: { location: { index: 1 }, text } }], token);
         showToast('Exported to Google Docs!');
-        window.open(`https://docs.google.com/document/d/${doc.documentId}/edit`, '_blank');
+        openExportedDoc(docId);
       } catch (error) {
         handleAppError('Couldn\u2019t create Google Doc. Check permissions and try again.', error);
       }
@@ -9951,24 +9939,62 @@
       return googleTokenInflight;
     }
 
+    // The token an export used may have ended without the page knowing (a 401). Drop it and ask for a new one the way every other path does
+    // (the sync renewal for a connected person, the export client for anyone else), then run the call again ONCE.
+    function dropGoogleAccessTokens() {
+      state.googleAccessToken = null;
+      state.googleTokenExpiresAt = 0;
+      if (state.driveSyncToken) onSyncTokenEnded();
+    }
+
+    async function withDocsToken(run, firstToken) {
+      let token = firstToken || await ensureGoogleToken();
+      try { return await run(token); }
+      catch (err) {
+        if (!err || err.status !== 401) throw err;
+        dropGoogleAccessTokens();
+        token = await ensureGoogleToken();
+        return await run(token); // a second 401 goes to the caller as it is
+      }
+    }
+
+    // Makes the Doc and fills it. A retry after a 401 reuses a Doc that was already made, so there is never a second one
+    async function docsCreateAndFill(title, requests, token) {
+      let docId = null;
+      return withDocsToken(async (tk) => {
+        if (!docId) {
+          const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${tk}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title }),
+          });
+          if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
+          docId = (await createRes.json()).documentId;
+          recordCreatedDoc(docId, title);
+        }
+        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${tk}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests }),
+        });
+        if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
+        return docId;
+      }, token);
+    }
+
+    // Opens the exported Doc. After a wait (the export), iOS Safari and pop-up blockers refuse window.open: then a visible "Open Doc" button
+    // keeps the link, and its tap is a new user gesture that opens it
+    function openExportedDoc(docId) {
+      const url = `https://docs.google.com/document/d/${docId}/edit`;
+      let w = null;
+      try { w = window.open(url, '_blank'); } catch { w = null; }
+      if (!w) showToast('Exported to Google Docs. Your browser did not open it.', 'success', { actionLabel: 'Open Doc', action: () => { window.open(url, '_blank'); }, persistent: true });
+    }
+
     async function createGoogleDocFromContent(title, content) {
-      const token = await ensureGoogleToken();
-      const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
-      });
-      if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
-      const doc = await createRes.json();
-      recordCreatedDoc(doc.documentId, title);
-      const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${doc.documentId}:batchUpdate`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requests: [{ insertText: { location: { index: 1 }, text: content } }] }),
-      });
-      if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
-      window.open(`https://docs.google.com/document/d/${doc.documentId}/edit`, '_blank');
-      return doc.documentId;
+      const docId = await docsCreateAndFill(title, [{ insertText: { location: { index: 1 }, text: content } }]);
+      openExportedDoc(docId);
+      return docId;
     }
 
     function extractDocIdFromUrl(url) {
@@ -10060,21 +10086,23 @@
     const docsHttpError = (label, status) => driveHttpError(label, status);
 
     async function appendToGoogleDoc(docId, content) {
-      const token = await ensureGoogleToken();
-      const getRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+      const docData = await withDocsToken(async (token) => { // a 401 renews the token and runs the whole read-and-append again once
+        const getRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        if (!getRes.ok) throw docsHttpError('Docs get failed', getRes.status);
+        const data = await getRes.json();
+        const body = data.body.content;
+        const endIndex = body[body.length - 1].endIndex - 1;
+        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests: [{ insertText: { location: { index: endIndex }, text: `\n\n${content}` } }] }),
+        });
+        if (!updateRes.ok) throw docsHttpError('Docs update failed', updateRes.status);
+        return data;
       });
-      if (!getRes.ok) throw docsHttpError('Docs get failed', getRes.status);
-      const docData = await getRes.json();
-      const body = docData.body.content;
-      const endIndex = body[body.length - 1].endIndex - 1;
-      const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requests: [{ insertText: { location: { index: endIndex }, text: `\n\n${content}` } }] }),
-      });
-      if (!updateRes.ok) throw docsHttpError('Docs update failed', updateRes.status);
-      window.open(`https://docs.google.com/document/d/${docId}/edit`, '_blank');
+      openExportedDoc(docId);
       return { docId, title: docData.title };
     }
 
@@ -11851,6 +11879,7 @@
             this.rev = rev;
           });
         } catch (err) {
+          if (isStorageBlockedError(err)) { noteMemoryOnly(); return; } // kept in memory for this visit
           throw new AppError('STORE-507', { safeMessage: err && err.name ? `Storage write failed (${err.name})` : 'Storage write failed' });
         }
         if (merged) this.renderSidebarList();
@@ -19542,14 +19571,35 @@
       { el: dom.scrapePreviewModal,  close: closeScrapePreview }
     ];
     const modalOpeners = new Map();
+    // Keyboard: focus moves into a modal when it opens and Tab / Shift+Tab stay inside the topmost one
+    const MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const modalFocusables = (root) => [...root.querySelectorAll(MODAL_FOCUSABLE)].filter(el => el.getClientRects().length > 0);
     escapeModals.forEach(m => new MutationObserver(() => {
-      if (m.el.classList.contains('open')) { if (!modalOpeners.has(m.el)) modalOpeners.set(m.el, document.activeElement); }
+      if (m.el.classList.contains('open')) {
+        if (!modalOpeners.has(m.el)) {
+          modalOpeners.set(m.el, document.activeElement);
+          setTimeout(() => { if (m.el.classList.contains('open') && !m.el.contains(document.activeElement)) { const f = modalFocusables(m.el)[0]; if (f) f.focus(); } }, 0);
+        }
+      }
       else if (modalOpeners.has(m.el)) {
         const opener = modalOpeners.get(m.el);
         modalOpeners.delete(m.el);
         if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function' && !m.el.contains(opener)) opener.focus();
       }
     }).observe(m.el, { attributes: true, attributeFilter: ['class'] }));
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Tab' || e.defaultPrevented) return;
+      const confirmEl = document.getElementById('confirmOverlay');
+      const open = confirmEl.classList.contains('open') ? [{ el: confirmEl }] : escapeModals.filter(m => m.el.classList.contains('open'));
+      if (!open.length) return;
+      const top = open.reduce((a, b) => (b.el.compareDocumentPosition(a.el) & Node.DOCUMENT_POSITION_PRECEDING) ? b : a).el;
+      const items = modalFocusables(top);
+      if (!items.length) { e.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1], active = document.activeElement;
+      if (!top.contains(active)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    });
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (document.getElementById('confirmOverlay').classList.contains('open')) return;
