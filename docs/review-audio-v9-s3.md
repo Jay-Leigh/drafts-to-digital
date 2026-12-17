@@ -26,7 +26,7 @@ Branch `claude/audio-v9-s3`, draft PR #61. Each finding was reproduced with a fa
 6. Before setting `cfg:daily_units`, `GET` it. If it is unset in production, setting it also puts a daily ceiling on the tutor, Studio and J4 (no ceiling today); check recent `usage:<day>` values first. Run one credential check (a refused or tiny chunk) as the gate before the first real chunk: a missing Gemini credential now costs nothing but fails every chunk. Write `cfg:audio_off` as exactly `1` or `0`. `cfg:bulk_ratio` 0 holds back all bulk work (audio and J4).
 7. Cancel no longer frees the audio slot: after a cancel the next chunk waits (STH-AUD-409) until the cancelled Gemini call returns, at most 280 s. This is intended.
 
-The runbook text for step 24 does not exist in `n8n/runbook-owner.md` yet; these notes live in the owner items of `design-audio-v9-server.md` until it is written.
+The runbook text for these items is step 24 of `n8n/runbook-owner.md` (S4).
 
 ## Not verified
 
