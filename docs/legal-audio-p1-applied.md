@@ -46,3 +46,9 @@ d. Outside check of the recording-law sentence (the OWNER marker) before merge.
 e. Facts the VERIFY markers depend on: n8n binary mode and deletion, the payload file name, the audio counter name and lifetime (design says 2 days), the final pinned-library list, no audio entry in `sth-jobs-v1.json`.
 
 Suite 07 warns "privacy.html names sth_audio, which the page does not contain": expected until the audio client (P1a) merges.
+
+## Owner answers (17 Dec 2026)
+1. Privacy section 3 and the Children and sensitive recordings paragraph tightened: processing is only as described and never replaces consent the law requires; the user stays responsible. Applied.
+2. Rename the app's "Transcribe" button and labels to "Handwriting transcription" at the audio release (client change, separate small PR at release; the legal text already uses the new name). Open.
+3. The Drive sync row now names audio transcripts (separate hidden file per recording; the recording itself is not synced). Applied.
+4. Outside legal check of the recording-law sentence: owner confirmed it will be done; merge waits for it.
