@@ -34,7 +34,7 @@ Study Studio turns the sources in your Knowledge Bay into mind maps and flashcar
 [ Browser ]  Google Identity Services -> Google Docs / Drive APIs
 ```
 
-- **Frontend:** vanilla JS, HTML5, Tailwind CSS (CDN)
+- **Frontend:** vanilla JS, HTML5, Tailwind CSS 3.4.17 compiled once into the committed `tailwind.css` (no Tailwind script is loaded; GitHub Pages builds nothing). After adding or changing Tailwind classes in `index.html`, run `bash tools/build-css.sh` (needs Node; the pinned CLI is fetched by `npx`) and commit the new `tailwind.css`. The theme is in `tailwind.config.js`; classes added only from JavaScript (not written out in `index.html`) go in its `safelist`.
 - **Middleware:** [n8n](https://n8n.io), workflow exported in this repo (`Student Tools Hub Pipeline - live n8n workflow.json`). The server compares the access code with a copy stored in Upstash, counts sign-in attempts per network address (failed attempts for up to 10 minutes, successful sign-ins for up to 1 hour) to limit guessing, and requires the token on every other request. The tutor's instructions are kept on the server.
 - **AI:** Google Gemini 2.5 via n8n; the Gemini API key stays in n8n and never reaches the browser
 - **Google sign-in:** Google Identity Services. Google access tokens stay in the browser and are never sent to n8n: Docs export, Drive sync, `.doc` conversion and reading scans back from Drive all run client-side, with only non-sensitive scopes (`drive.file`, `drive.appdata`, profile and email). Signing out of sync asks Google to revoke the app's access and tells you if that fails.

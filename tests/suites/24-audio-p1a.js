@@ -5,7 +5,7 @@ const { suite, assert } = require('../lib/harness');
 const { audioAnswer } = require('../lib/fake-n8n');
 const { AFTER } = require('../lib/common');
 
-const t = suite('22-audio-p1a');
+const t = suite('24-audio-p1a');
 const HOOK = (o = {}) => `window.__sthAudioTest = ${JSON.stringify({ on: true, chunkSec: 40, searchSec: 8, minLastSec: 5, winSec: 30, ...o })};`;
 const LONG = { timeout: 120000 };
 
