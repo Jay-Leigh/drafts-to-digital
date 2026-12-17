@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -232,7 +232,7 @@
       display: inline-flex; align-items: center; gap: 6px;
       padding: 7px 12px;
       font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 500;
-      color: rgba(26,46,28,0.6);
+      color: rgba(26,46,28,0.72);
       background: white; border: 1px solid rgba(212,201,168,0.6);
       border-radius: 9px; cursor: pointer;
       transition: all 0.2s ease;
@@ -1995,7 +1995,7 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.1em;
-      color: rgba(26,46,28,0.4);
+      color: rgba(26,46,28,0.68);
       margin-bottom: 4px;
     }
     .tutor-landing-card {
@@ -2046,7 +2046,7 @@
     }
     .tutor-landing-empty {
       text-align: center;
-      color: rgba(26,46,28,0.4);
+      color: rgba(26,46,28,0.68);
       font-size: 14px;
       padding: 24px 0;
     }
@@ -2316,7 +2316,7 @@
     .hist-clear-btn {
       font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 6px;
       background: transparent; border: 1px solid rgba(212,201,168,0.7);
-      color: rgba(26,46,28,0.45); cursor: pointer; transition: all 0.15s ease;
+      color: rgba(26,46,28,0.68); cursor: pointer; transition: all 0.15s ease;
     }
     .hist-clear-btn:hover { background: rgba(220,38,38,0.07); border-color: rgba(220,38,38,0.3); color: #dc2626; }
     .history-entry {
@@ -2357,7 +2357,7 @@
     .history-chip {
       min-height: 44px; padding: 0 16px; border-radius: 999px;
       font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 500;
-      background: white; border: 1px solid rgba(212,201,168,0.7); color: rgba(26,46,28,0.6);
+      background: white; border: 1px solid rgba(212,201,168,0.7); color: rgba(26,46,28,0.72);
       cursor: pointer; transition: all 0.15s ease;
     }
     .history-chip:hover { border-color: rgba(44,95,45,0.45); color: #2c5f2d; }
@@ -2968,7 +2968,7 @@
         </button>
       </form>
       <p class="login-links"><a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="terms.html" target="_blank" rel="noopener">Terms of Service</a></p>
-      <p class="font-body text-[11px] text-ink/25 text-center mt-6">Access restricted to authorised students</p>
+      <p class="font-body text-[11px] text-ink/25 text-center mt-6">An access code is required</p>
     </div>
   </div>
 
@@ -3347,7 +3347,7 @@
             </div>
             <div class="view-title-block">
               <h2>Knowledge Bay</h2>
-              <p>Your personal study library &mdash; stored on this device only.</p>
+              <p>Your personal study library &mdash; kept on this device, and in your Google Drive if sync is on.</p>
             </div>
           </div>
 
@@ -4053,7 +4053,7 @@
     const LOADING_MESSAGES = {
       transcribe: [
         { title: 'Compressing your images\u2026', sub: 'Optimizing each page for fast processing.' },
-        { title: 'AI is reading your handwriting\u2026', sub: 'Carefully parsing every word on the page.' },
+        { title: 'AI is reading your handwriting\u2026', sub: 'Reading the text on each page.' },
         { title: 'Transcribing your content\u2026', sub: 'Converting handwriting to clean digital text.' },
         { title: 'Almost there\u2026', sub: 'Finalizing your transcription.' },
       ],
@@ -5442,7 +5442,7 @@
     }
 
     // ─── Service status banner ──────────────────────
-    const DOWN_MESSAGE = 'The server seems to be down or very busy. Nothing is lost. Please try again in a little while (this can take up to an hour).';
+    const DOWN_MESSAGE = 'The server seems to be down or very busy. Your saved items are still on this device. Please try again in a little while (this can take up to an hour).';
     const service = { offline: false, down: null, degraded: null, failures: [], dismissed: null, server: { v: 0, maxSources: 0, bulk: 0, maxParts: 0, partMax: 0, reduceMax: 0, seen: false } };
     // What the server said in its last hello (the job endpoint's status answer): v is 0 for a v6 server. Every feature that needs a newer server asks serverHas(n).
     const serverHas = (v) => service.server.v >= v;
@@ -11417,7 +11417,7 @@
         if (asking) await asking;
         const res = await syncEnqueue('push');
         const token = state.driveSyncToken, fileId = getSyncFileId();
-        if (!token || !fileId || !res || res.error || res.skipped) { message = 'The backup did not finish. Nothing was lost; please try again.'; throw new Error('move backup'); }
+        if (!token || !fileId || !res || res.error || res.skipped) { message = 'The backup did not finish. Your items are still on this device; please try again.'; throw new Error('move backup'); }
         await studio.ensureInit();
         const remote = await driveReadSyncFile(token, fileId);
         const listLen = (v) => (Array.isArray(v) ? v.length : 0);
