@@ -70,3 +70,6 @@ Branch `claude/audio-legal-2`. Drafting support, not legal advice. `TERMS_VERSIO
 ### For the owner
 - "About 15 minutes" rests on the local run only. If you prefer not to state a number until Cloud Run is checked, change it to "temporarily" (one phrase in four places; update the test regex).
 - Findings M5 (unauthenticated uploads leave temp files that n8n never deletes) is a security finding, not described in the legal text. If you decide to promise a bound for orphaned files, it needs the front gate and cleanup first.
+
+## Owner decision, 17 Dec 2026 (late)
+"About 15 minutes" kept. The error-reports paragraph of privacy.html no longer says files and text "are not kept there": it says no record of requests is saved, nothing is kept as stored data, and a temporary copy may be held while processing (deleted automatically, normally within about 15 minutes; after a crash until cleaned). Applies to every upload feature, not only audio.
