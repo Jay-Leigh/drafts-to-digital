@@ -14,6 +14,9 @@ const LIBS = [
   { re: /localforage/, file: 'localforage.min.js', url: 'https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js', required: true },
   { re: /\/marked(\.min)?\.js|npm\/marked\//, file: 'marked.min.js', url: 'https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js', stub: 'window.marked = { parse: (t) => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;"), setOptions(){} };' },
   { re: /jszip/, file: 'jszip.min.js', url: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', stub: 'window.JSZip = undefined;' },
+  // PDF tools: the legacy build of PDF.js 6.5.438 (the page checks both files against SRI hashes, so these must be the real files)
+  { re: /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.min\.mjs$/, file: 'pdfjs-legacy-pdf.min.mjs', url: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs', stub: '/* stubbed in tests */' },
+  { re: /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.worker\.min\.mjs$/, file: 'pdfjs-legacy-pdf.worker.min.mjs', url: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs', stub: '/* stubbed in tests */' },
   { re: /pdf-lib/, file: 'pdf-lib.min.js', url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', stub: 'window.PDFLib = undefined;' },
   { re: /browser-image-compression/, stub: 'window.imageCompression = async (f) => f;' },
   { re: /pptxgen/, file: 'pptxgen.min.js', url: 'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.min.js', stub: '/* stubbed in tests */' },

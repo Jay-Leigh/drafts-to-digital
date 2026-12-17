@@ -24,7 +24,7 @@ for (const width of WIDTHS) {
   t.test(`${width}px: no horizontal scroll on home, tutor, studio, Knowledge Bay and the tools`, async (h) => {
     const app = await h.newApp({ width, height: 760 });
     const chat = await seed(app);
-    const views = [['#home', 'home'], ['#tutor', 'tutor landing'], [`#tutor/${chat}`, 'tutor chat'], ['#studio', 'studio'], ['#studio/m_mindmap', 'studio viewer'], ['#knowledge', 'Knowledge Bay'], ['#transcribe', 'transcribe'], ['#template', 'template'], ['#reviewer', 'reviewer'], ['#references', 'references']];
+    const views = [['#home', 'home'], ['#tutor', 'tutor landing'], [`#tutor/${chat}`, 'tutor chat'], ['#studio', 'studio'], ['#studio/m_mindmap', 'studio viewer'], ['#knowledge', 'Knowledge Bay'], ['#transcribe', 'transcribe'], ['#template', 'template'], ['#reviewer', 'reviewer'], ['#references', 'references'], ['#pdf', 'PDF tools']];
     for (const [hash, label] of views) {
       await app.goto(hash);
       await h.sleep(450); // the view change takes ~140 ms plus its entrance
