@@ -75,9 +75,10 @@ t.test('the language select has Mixed languages second, a hint under it, and the
   assert.equal(opts[1][0], 'mixed');
   assert.match(opts[1][1], /^Mixed languages/);
   assert.equal(opts.length, 11);
-  assert.equal(await app.ev(`getComputedStyle(document.getElementById('audLang')).appearance`), 'none');
-  assert.equal(await app.ev(`getComputedStyle(document.getElementById('audRate')).appearance`), 'none');
-  assert.equal(await app.ev(`getComputedStyle(document.getElementById('audLang')).backgroundImage !== 'none'`), true, 'chevron');
+  // the visible control is the shared dropdown button (the real <select> stays, hidden, as the source of truth)
+  assert.equal(await app.ev(`getComputedStyle(sthSelect.button(document.getElementById('audLang'))).appearance`), 'none');
+  assert.equal(await app.ev(`getComputedStyle(sthSelect.button(document.getElementById('audRate'))).appearance`), 'none');
+  assert.equal(await app.ev(`getComputedStyle(sthSelect.button(document.getElementById('audLang'))).backgroundImage !== 'none'`), true, 'chevron');
   assert.equal(await app.ev(`document.getElementById('audLang').labels[0].getAttribute('for')`), 'audLang');
   await app.page.selectOption('#audLang', 'mixed');
   assert.match(await app.ev(`document.getElementById('audLangHint').textContent`), /each stretch is written in the language spoken, no translation/);
@@ -138,10 +139,10 @@ for (const width of [320, 390, 1280]) {
     await app.goto('#audio'); await app.until(`state.currentRoute === 'audio'`); await app.until(`document.getElementById('viewAudio').classList.contains('active') && audio.wired && !document.getElementById('audStart').hidden`, { what: 'start card' });
     await h.sleep(600);
     const r = await app.ev(`(() => {
-      const q = (id) => document.getElementById(id), box = (id) => q(id).getBoundingClientRect();
+      const q = (id) => document.getElementById(id), box = (id) => q(id).getBoundingClientRect(), boxEl = (e) => e.getBoundingClientRect();
       const cs = (id) => getComputedStyle(q(id));
-      return { pickH: box('audPick').height, pickCls: q('audPick').className, prepH: box('audPrepare').height, langH: box('audLang').height, langApp: cs('audLang').appearance,
-        fileDisplay: cs('audFile').display, consentH: box('audConsent').height, wide: box('audLang').width <= document.documentElement.clientWidth };
+      return { pickH: box('audPick').height, pickCls: q('audPick').className, prepH: box('audPrepare').height, langH: boxEl(sthSelect.button(q('audLang'))).height, langApp: getComputedStyle(sthSelect.button(q('audLang'))).appearance,
+        fileDisplay: cs('audFile').display, consentH: box('audConsent').height, wide: boxEl(sthSelect.button(q('audLang'))).width <= document.documentElement.clientWidth };
     })()`);
     assert.ok(r.pickH >= 44, `choose button ${r.pickH}`);
     assert.ok(r.prepH >= 44, `prepare ${r.prepH}`);
