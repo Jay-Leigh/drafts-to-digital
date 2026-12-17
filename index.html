@@ -557,7 +557,8 @@
     }
     .error-copy-btn:hover { border-color: #2c5f2d; color: #2c5f2d; }
     .chat-error-code { display: block; margin-top: 6px; font-size: 11.5px; opacity: 0.65; }
-    .chat-error-code button { margin-left: 8px; border: none; background: transparent; padding: 0; font: inherit; color: #2c5f2d; text-decoration: underline; cursor: pointer; }
+    .chat-error-code .btn-secondary-sm { margin-left: 8px; min-height: 32px; padding: 2px 12px; font-size: 12px; vertical-align: middle; }
+    @media (max-width: 767px), (pointer: coarse) { .chat-error-code .btn-secondary-sm { min-height: 44px; } }
     .tutor-lock-note { display: none; margin: 0 12px 8px; padding: 8px 14px; background: #fff7e0; border: 1px solid #d4c9a8; border-radius: 14px; font-size: 12.5px; color: #1a2e1c; }
     .tutor-lock-note.active { display: block; }
 
@@ -825,12 +826,11 @@
     .studio-panel { min-width: 0; padding: 16px; background: rgba(255,255,255,0.7); border: 1px solid rgba(212,201,168,0.55); border-radius: 18px; }
     .studio-panel h3 { font-size: 18px; line-height: 1.2; margin: 0; }
     .studio-sources { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 180px); max-height: calc(100dvh - 180px); }
-    .studio-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .studio-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     .studio-add-drop { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 14px; margin-bottom: 12px; text-align: center; font-family: inherit; font-size: 14px; color: rgba(26,46,28,0.75); background: #fcfbf7; border: 2px dashed rgba(212,201,168,0.9); border-radius: 12px; cursor: pointer; }
     .studio-add-drop:hover, .studio-add-drop.dragover { border-color: #2c5f2d; background: rgba(44,95,45,0.04); }
     .studio-add-drop[aria-busy="true"] { opacity: .6; cursor: progress; }
     .studio-add-search { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 14px; margin-bottom: 10px; font-family: inherit; font-size: 16px; border: 2px solid rgba(212,201,168,0.6); border-radius: 10px; }
-    .studio-link { background: none; border: 0; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 13px; font-weight: 500; color: #2c5f2d; text-decoration: underline; }
     .studio-selectall { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 4px; margin-bottom: 6px; font-size: 13px; color: rgba(26,46,28,0.75); cursor: pointer; }
     .studio-selectall input { width: 18px; height: 18px; accent-color: #2c5f2d; flex-shrink: 0; }
     .studio-check, .studio-field > label.studio-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 14px; font-weight: 600; color: rgba(26,46,28,0.8); cursor: pointer; }
@@ -909,6 +909,22 @@
     .studio-btn.ghost { color: rgba(26,46,28,0.7); border-color: rgba(212,201,168,0.8); }
     .studio-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
     .studio-btn:focus-visible, .studio-close:focus-visible, .studio-menu summary:focus-visible, .studio-menu-list a:focus-visible, .studio-menu-list button:focus-visible, .studio-tab:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    /* ONE shared secondary button (outline pill). Every action that is not primary uses it; links are for navigation only. */
+    .btn-secondary-sm {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 36px; padding: 6px 14px;
+      font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+      color: #2c5f2d; background: #fff; border: 1px solid #2c5f2d; border-radius: 999px; transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .btn-secondary-sm:hover { background: rgba(44,95,45,0.07); }
+    .btn-secondary-sm:active { background: rgba(44,95,45,0.14); }
+    .btn-secondary-sm:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    .btn-secondary-sm.is-danger { color: #9b2226; border-color: rgba(155,34,38,0.55); }
+    .btn-secondary-sm.is-danger:hover { background: rgba(155,34,38,0.07); }
+    .btn-secondary-sm.is-danger:active { background: rgba(155,34,38,0.14); }
+    .btn-secondary-sm.is-danger:focus-visible { outline-color: #9b2226; }
+    .btn-secondary-sm[disabled], .btn-secondary-sm[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary-sm.hidden, .btn-secondary-sm[hidden] { display: none; }
+    @media (max-width: 767px), (pointer: coarse) { .btn-secondary-sm { min-height: 44px; } }
     .studio-menu { position: relative; }
     .studio-menu summary { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -4px -4px -4px 0; border-radius: 12px; cursor: pointer; list-style: none; color: rgba(26,46,28,0.65); }
     .studio-menu summary::-webkit-details-marker { display: none; }
@@ -1667,11 +1683,13 @@
     .refs-input-panel-btns { display: flex; gap: 8px; justify-content: flex-end; }
     .refs-panel-btn {
       padding: 7px 14px; border-radius: 8px; font-size: 13px;
-      font-family: 'Outfit', sans-serif; cursor: pointer; border: none;
+      font-family: 'Outfit', sans-serif; cursor: pointer; border: 1px solid transparent;
     }
     .refs-panel-btn.primary { background: #2c5f2d; color: white; }
     .refs-panel-btn.primary:hover { background: #1e4620; }
-    .refs-panel-btn.ghost { background: transparent; color: rgba(26,46,28,0.6); }
+    .refs-panel-btn.ghost { background: #fff; color: rgba(26,46,28,0.75); border-color: rgba(212,201,168,0.9); }
+    .refs-panel-btn:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    @media (max-width: 767px), (pointer: coarse) { .refs-panel-btn { min-height: 44px; } }
     .refs-panel-btn.ghost:hover { background: rgba(212,201,168,0.3); }
     /* Export picker modal */
     .export-picker-choice {
@@ -2223,13 +2241,7 @@
       font-size: 11px; color: rgba(26,46,28,0.4);
       text-align: center; margin-top: 6px; line-height: 1.4;
     }
-    .sync-link-btn {
-      display: block; margin: 4px auto 0; padding: 4px 8px;
-      background: none; border: none; cursor: pointer;
-      font-family: 'Outfit', sans-serif; font-size: 12px;
-      color: rgba(26,46,28,0.55); text-decoration: underline;
-    }
-    .sync-link-btn:hover { color: #1a2e1c; }
+    .sync-link-btn { display: flex; width: 100%; margin: 6px 0 0; }
     .sync-link-btn.hidden { display: none; }
     .sync-user-row { display: flex; align-items: center; gap: 10px; }
     .sync-avatar {
@@ -3092,7 +3104,7 @@
             <span class="nav-label">Sync across devices</span>
           </button>
           <p class="sync-hint">Sign in with Google to keep your data on every device</p>
-          <button id="btnSyncSignOutLink" class="sync-link-btn hidden" type="button">Sign out</button>
+          <button id="btnSyncSignOutLink" class="btn-secondary-sm sync-link-btn hidden" type="button">Sign out</button>
         </div>
         <div id="syncSignedIn" class="hidden sync-user-row">
           <img id="syncAvatar" class="sync-avatar" src="" alt="" />
@@ -3109,7 +3121,7 @@
       </div>
 
       <div id="moveSyncArea" class="sync-section hidden">
-        <button id="btnMoveBackup" class="sync-link-btn" type="button">We're moving: back up first</button>
+        <button id="btnMoveBackup" class="btn-secondary-sm sync-link-btn" type="button">We're moving: back up first</button>
         <p id="moveRestoreHint" class="sync-hint hidden">Reconnect Google to restore your library</p>
       </div>
 
@@ -3272,7 +3284,7 @@
             <div id="actionArea" class="hidden items-center justify-between gap-4 mt-6">
               <p id="fileCount" class="font-body text-sm text-ink/40"></p>
               <div class="flex gap-3">
-                <button id="btnClearAll" class="font-body text-sm font-medium text-ink/40 hover:text-red-500 transition px-4 py-2">Clear All</button>
+                <button id="btnClearAll" class="btn-secondary-sm is-danger">Clear All</button>
                 <button id="btnAction" disabled
                         class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-8 py-3 rounded-xl transition shadow-lg shadow-accent/20 hover:shadow-accent/30 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-accent">
                   Run
@@ -3341,7 +3353,7 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                 Export to Google Docs
               </button>
-              <button id="btnStartOver" class="font-body font-medium text-sm text-ink/35 hover:text-ink/60 px-4 py-2.5 transition ml-auto">&larr; Start Over</button>
+              <button id="btnStartOver" class="btn-secondary-sm ml-auto">&larr; Start Over</button>
             </div>
           </section>
 
@@ -3361,7 +3373,7 @@
                 <button id="btnRetry" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-8 py-3 rounded-xl transition">
                   Try Again &mdash; Keep My Files
                 </button>
-                <button id="btnRetryFresh" class="font-body font-medium text-sm text-ink/40 hover:text-ink/60 px-6 py-3 rounded-xl transition">
+                <button id="btnRetryFresh" class="btn-secondary-sm">
                   Start Fresh
                 </button>
               </div>
@@ -3553,7 +3565,7 @@
               <section id="studioSourcesPanel" class="studio-panel studio-sources" aria-labelledby="studioSourcesTitle">
                 <div class="studio-panel-head">
                   <h3 id="studioSourcesTitle">Sources</h3>
-                  <button type="button" class="studio-link" id="studioAddBtn" aria-haspopup="dialog">+ Add a source</button>
+                  <button type="button" class="btn-secondary-sm" id="studioAddBtn" aria-haspopup="dialog">+ Add a source</button>
                 </div>
                 <label id="studioSelectAllRow" class="studio-selectall" hidden>
                   <input type="checkbox" id="studioSelectAll" />
@@ -3787,11 +3799,11 @@
             <h3 class="text-lg">Select from Knowledge Bay</h3>
             <p class="text-xs text-ink/45" id="kbPickerSubtitle">Choose a saved resource</p>
           </div>
-          <button class="btn-nav" id="kbPickerClose">Close</button>
+          <button class="btn-secondary-sm" id="kbPickerClose">Close</button>
         </div>
         <div class="modal-body" id="kbPickerList"></div>
         <div class="modal-foot">
-          <button class="btn-nav" id="kbPickerCancel">Cancel</button>
+          <button class="btn-secondary-sm" id="kbPickerCancel">Cancel</button>
           <button id="kbPickerConfirm" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition disabled:opacity-40" disabled>Attach selected</button>
         </div>
       </div>
@@ -3805,11 +3817,11 @@
             <h3 class="text-lg">Attach Knowledge Bay files</h3>
             <p class="text-xs text-ink/45">Pick resources to ground this chat in your notes</p>
           </div>
-          <button class="btn-nav" id="tutorAttachClose">Close</button>
+          <button class="btn-secondary-sm" id="tutorAttachClose">Close</button>
         </div>
         <div class="modal-body" id="tutorAttachList"></div>
         <div class="modal-foot">
-          <button class="btn-nav" id="tutorAttachCancel">Cancel</button>
+          <button class="btn-secondary-sm" id="tutorAttachCancel">Cancel</button>
           <button id="tutorAttachConfirm" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition">Save attachments</button>
         </div>
       </div>
@@ -3835,7 +3847,7 @@
       </div>
       <div class="modal-foot">
         <div style="margin-right:auto">
-          <button id="scrapePreviewDiscard" class="btn-nav">Discard</button>
+          <button id="scrapePreviewDiscard" class="btn-secondary-sm">Discard</button>
         </div>
         <button id="scrapePreviewSave" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition">Save to Knowledge Bay</button>
       </div>
@@ -3858,7 +3870,7 @@
         <div class="kb-reader-foot-left">
           <button id="kbReaderDelete" class="font-body font-semibold text-sm px-4 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition">Delete</button>
         </div>
-        <button id="kbReaderCopy" class="btn-nav hidden">Copy text</button>
+        <button id="kbReaderCopy" class="btn-secondary-sm hidden">Copy text</button>
         <button id="kbReaderDone" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition">Done</button>
       </div>
     </div>
@@ -3917,7 +3929,7 @@
           <h3 class="text-lg" id="exportPickerTitle">Export to Google Docs</h3>
           <p class="text-xs text-ink/45">Where should this go?</p>
         </div>
-        <button class="btn-nav" id="exportPickerClose">Close</button>
+        <button class="btn-secondary-sm" id="exportPickerClose">Close</button>
       </div>
       <div class="modal-body">
         <div class="export-picker-choice">
@@ -3964,7 +3976,7 @@
           <h3 class="text-lg" id="moveModalTitle">Back up before we move</h3>
           <p class="text-xs text-ink/45">Your saved items only travel through Google Drive sync.</p>
         </div>
-        <button type="button" class="btn-nav" id="moveModalClose">Close</button>
+        <button type="button" class="btn-secondary-sm" id="moveModalClose">Close</button>
       </div>
       <div class="modal-body" id="moveModalBody" aria-live="polite"></div>
       <div class="modal-foot">
@@ -4081,11 +4093,11 @@
           <h3 class="text-lg">Attach from Knowledge Bay</h3>
           <p class="text-xs text-ink/45">Pick the resources you want referenced</p>
         </div>
-        <button class="btn-nav" id="refsKbAttachClose">Close</button>
+        <button class="btn-secondary-sm" id="refsKbAttachClose">Close</button>
       </div>
       <div class="modal-body" id="refsKbAttachList"></div>
       <div class="modal-foot">
-        <button class="btn-nav" id="refsKbAttachCancel">Cancel</button>
+        <button class="btn-secondary-sm" id="refsKbAttachCancel">Cancel</button>
         <button id="refsKbAttachConfirm" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition disabled:opacity-40" disabled>Attach selected</button>
       </div>
     </div>
@@ -12726,6 +12738,7 @@
             codeLine.textContent = `Code ${msg.errorCode}`;
             const copyBtn = document.createElement('button');
             copyBtn.type = 'button';
+            copyBtn.className = 'btn-secondary-sm';
             copyBtn.textContent = 'Copy details';
             copyBtn.addEventListener('click', () => copyErrorDetails({ code: msg.errorCode, time: msg.errorTime || new Date().toISOString() }));
             codeLine.appendChild(copyBtn);
