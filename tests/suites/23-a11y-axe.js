@@ -9,7 +9,6 @@ const vendor = require('../lib/vendor');
 const t = suite('23-a11y-axe');
 const VIEWS = [['#home', 'home'], ['#tutor', 'tutor landing'], ['#studio', 'Study Studio'], ['#knowledge', 'Knowledge Bay'], ['#transcribe', 'transcribe'], ['#template', 'template'], ['#reviewer', 'reviewer'], ['#pdf', 'PDF tools']];
 const axePath = vendor.axePath();
-const tailwindReal = fs.existsSync(path.join(vendor.CACHE, 'tailwind.js')) && fs.statSync(path.join(vendor.CACHE, 'tailwind.js')).size > 10000;
 
 t.test('the viewport meta allows pinch zoom', async (h) => {
   const app = await h.newApp({ width: 390, height: 844 });
@@ -22,7 +21,6 @@ t.test('the viewport meta allows pinch zoom', async (h) => {
 for (const [hash, label] of VIEWS) {
   const title = `axe: no serious or critical violation on ${label}`;
   if (!axePath) { t.skip(`${title} (axe-core 4.10.2 could not be fetched from the CDN: offline, put axe.min.js into tests/.cache)`); continue; }
-  if (!tailwindReal) { t.skip(`${title} (the Tailwind CDN build is not cached: colours would be wrong)`); continue; }
   t.test(title, async (h) => {
     const app = await h.newApp({ width: 390, height: 844, hash });
     await h.sleep(800);

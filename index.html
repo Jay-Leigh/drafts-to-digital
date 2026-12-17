@@ -557,7 +557,8 @@
     }
     .error-copy-btn:hover { border-color: #2c5f2d; color: #2c5f2d; }
     .chat-error-code { display: block; margin-top: 6px; font-size: 11.5px; opacity: 0.65; }
-    .chat-error-code button { margin-left: 8px; border: none; background: transparent; padding: 0; font: inherit; color: #2c5f2d; text-decoration: underline; cursor: pointer; }
+    .chat-error-code .btn-secondary-sm { margin-left: 8px; min-height: 32px; padding: 2px 12px; font-size: 12px; vertical-align: middle; }
+    @media (max-width: 767px), (pointer: coarse) { .chat-error-code .btn-secondary-sm { min-height: 44px; } }
     .tutor-lock-note { display: none; margin: 0 12px 8px; padding: 8px 14px; background: #fff7e0; border: 1px solid #d4c9a8; border-radius: 14px; font-size: 12.5px; color: #1a2e1c; }
     .tutor-lock-note.active { display: block; }
 
@@ -825,8 +826,11 @@
     .studio-panel { min-width: 0; padding: 16px; background: rgba(255,255,255,0.7); border: 1px solid rgba(212,201,168,0.55); border-radius: 18px; }
     .studio-panel h3 { font-size: 18px; line-height: 1.2; margin: 0; }
     .studio-sources { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 180px); max-height: calc(100dvh - 180px); }
-    .studio-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .studio-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 13px; font-weight: 500; color: #2c5f2d; text-decoration: underline; }
+    .studio-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .studio-add-drop { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 14px; margin-bottom: 12px; text-align: center; font-family: inherit; font-size: 14px; color: rgba(26,46,28,0.75); background: #fcfbf7; border: 2px dashed rgba(212,201,168,0.9); border-radius: 12px; cursor: pointer; }
+    .studio-add-drop:hover, .studio-add-drop.dragover { border-color: #2c5f2d; background: rgba(44,95,45,0.04); }
+    .studio-add-drop[aria-busy="true"] { opacity: .6; cursor: progress; }
+    .studio-add-search { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 14px; margin-bottom: 10px; font-family: inherit; font-size: 16px; border: 2px solid rgba(212,201,168,0.6); border-radius: 10px; }
     .studio-selectall { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 4px; margin-bottom: 6px; font-size: 13px; color: rgba(26,46,28,0.75); cursor: pointer; }
     .studio-selectall input { width: 18px; height: 18px; accent-color: #2c5f2d; flex-shrink: 0; }
     .studio-check, .studio-field > label.studio-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 14px; font-weight: 600; color: rgba(26,46,28,0.8); cursor: pointer; }
@@ -905,6 +909,22 @@
     .studio-btn.ghost { color: rgba(26,46,28,0.7); border-color: rgba(212,201,168,0.8); }
     .studio-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
     .studio-btn:focus-visible, .studio-close:focus-visible, .studio-menu summary:focus-visible, .studio-menu-list a:focus-visible, .studio-menu-list button:focus-visible, .studio-tab:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    /* ONE shared secondary button (outline pill). Every action that is not primary uses it; links are for navigation only. */
+    .btn-secondary-sm {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 36px; padding: 6px 14px;
+      font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+      color: #2c5f2d; background: #fff; border: 1px solid #2c5f2d; border-radius: 999px; transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .btn-secondary-sm:hover { background: rgba(44,95,45,0.07); }
+    .btn-secondary-sm:active { background: rgba(44,95,45,0.14); }
+    .btn-secondary-sm:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    .btn-secondary-sm.is-danger { color: #9b2226; border-color: rgba(155,34,38,0.55); }
+    .btn-secondary-sm.is-danger:hover { background: rgba(155,34,38,0.07); }
+    .btn-secondary-sm.is-danger:active { background: rgba(155,34,38,0.14); }
+    .btn-secondary-sm.is-danger:focus-visible { outline-color: #9b2226; }
+    .btn-secondary-sm[disabled], .btn-secondary-sm[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary-sm.hidden, .btn-secondary-sm[hidden] { display: none; }
+    @media (max-width: 767px), (pointer: coarse) { .btn-secondary-sm { min-height: 44px; } }
     .studio-menu { position: relative; }
     .studio-menu summary { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -4px -4px -4px 0; border-radius: 12px; cursor: pointer; list-style: none; color: rgba(26,46,28,0.65); }
     .studio-menu summary::-webkit-details-marker { display: none; }
@@ -1663,11 +1683,13 @@
     .refs-input-panel-btns { display: flex; gap: 8px; justify-content: flex-end; }
     .refs-panel-btn {
       padding: 7px 14px; border-radius: 8px; font-size: 13px;
-      font-family: 'Outfit', sans-serif; cursor: pointer; border: none;
+      font-family: 'Outfit', sans-serif; cursor: pointer; border: 1px solid transparent;
     }
     .refs-panel-btn.primary { background: #2c5f2d; color: white; }
     .refs-panel-btn.primary:hover { background: #1e4620; }
-    .refs-panel-btn.ghost { background: transparent; color: rgba(26,46,28,0.6); }
+    .refs-panel-btn.ghost { background: #fff; color: rgba(26,46,28,0.75); border-color: rgba(212,201,168,0.9); }
+    .refs-panel-btn:focus-visible { outline: 2px solid #2c5f2d; outline-offset: 2px; }
+    @media (max-width: 767px), (pointer: coarse) { .refs-panel-btn { min-height: 44px; } }
     .refs-panel-btn.ghost:hover { background: rgba(212,201,168,0.3); }
     /* Export picker modal */
     .export-picker-choice {
@@ -1970,11 +1992,18 @@
       color: #1a2e1c;
       margin-bottom: 20px;
     }
-    .tutor-landing-search {
+    .tutor-landing-bar {
       width: 100%;
       max-width: 560px;
-      position: relative;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
       margin-bottom: 28px;
+    }
+    .tutor-landing-search {
+      flex: 1 1 auto;
+      min-width: 0;
+      position: relative;
     }
     .tutor-landing-search input {
       width: 100%;
@@ -2070,11 +2099,14 @@
       padding: 24px 0;
     }
     .tutor-landing-newchat {
-      margin-top: 8px;
+      flex: 0 0 auto;
+      min-height: 44px;
+      justify-content: center;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 10px 20px;
+      padding: 10px 18px;
       font-family: 'Outfit', sans-serif;
       font-size: 14px;
       font-weight: 500;
@@ -2086,6 +2118,10 @@
       transition: background 0.2s ease;
     }
     .tutor-landing-newchat:hover { background: #1e4620; }
+    @media (max-width: 420px) {
+      .tutor-landing-newchat { min-width: 44px; padding: 10px; }
+      .tutor-landing-newchat .tutor-newchat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    }
     @media (max-width: 600px) {
       .tutor-landing { padding: 28px 16px 24px; }
       .tutor-landing h2 { font-size: 26px; }
@@ -2205,13 +2241,7 @@
       font-size: 11px; color: rgba(26,46,28,0.4);
       text-align: center; margin-top: 6px; line-height: 1.4;
     }
-    .sync-link-btn {
-      display: block; margin: 4px auto 0; padding: 4px 8px;
-      background: none; border: none; cursor: pointer;
-      font-family: 'Outfit', sans-serif; font-size: 12px;
-      color: rgba(26,46,28,0.55); text-decoration: underline;
-    }
-    .sync-link-btn:hover { color: #1a2e1c; }
+    .sync-link-btn { display: flex; width: 100%; margin: 6px 0 0; }
     .sync-link-btn.hidden { display: none; }
     .sync-user-row { display: flex; align-items: center; gap: 10px; }
     .sync-avatar {
@@ -3053,9 +3083,9 @@
           <span class="nav-label">Home</span>
         </a>
         <div class="sidebar-nav-section">Tools</div>
-        <a class="nav-link" data-route="transcribe" href="#transcribe" data-tip="Transcribe">
+        <a class="nav-link" data-route="transcribe" href="#transcribe" data-tip="Handwriting transcription">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-          <span class="nav-label">Transcribe</span>
+          <span class="nav-label">Handwriting transcription</span>
         </a>
         <a class="nav-link" data-route="template" href="#template" data-tip="Template">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
@@ -3107,7 +3137,7 @@
             <span class="nav-label">Sync across devices</span>
           </button>
           <p class="sync-hint">Sign in with Google to keep your data on every device</p>
-          <button id="btnSyncSignOutLink" class="sync-link-btn hidden" type="button">Sign out</button>
+          <button id="btnSyncSignOutLink" class="btn-secondary-sm sync-link-btn hidden" type="button">Sign out</button>
         </div>
         <div id="syncSignedIn" class="hidden sync-user-row">
           <img id="syncAvatar" class="sync-avatar" src="" alt="" />
@@ -3124,12 +3154,12 @@
       </div>
 
       <div id="moveSyncArea" class="sync-section hidden">
-        <button id="btnMoveBackup" class="sync-link-btn" type="button">We're moving: back up first</button>
+        <button id="btnMoveBackup" class="btn-secondary-sm sync-link-btn" type="button">We're moving: back up first</button>
         <p id="moveRestoreHint" class="sync-hint hidden">Reconnect Google to restore your library</p>
       </div>
 
       <div class="sidebar-legal">
-        <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a><span aria-hidden="true">&middot;</span><a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>
+        <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a><span aria-hidden="true">&middot;</span><a href="terms.html" target="_blank" rel="noopener">Terms of Service</a><span aria-hidden="true">&middot;</span><a href="third-party-notices.html" target="_blank" rel="noopener">Third-party notices</a>
       </div>
     </aside>
 
@@ -3198,7 +3228,7 @@
                   <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
                 </svg>
               </div>
-              <h3 class="text-lg mt-3">Transcribe</h3>
+              <h3 class="text-lg mt-3">Handwriting transcription</h3>
               <p class="font-body text-sm text-ink/45 mt-1">Convert handwritten pages to digital text</p>
             </a>
             <a class="mode-card border-2 border-warm/40 rounded-2xl p-6 text-center bg-white/50" href="#template">
@@ -3287,7 +3317,7 @@
             <div id="actionArea" class="hidden items-center justify-between gap-4 mt-6">
               <p id="fileCount" class="font-body text-sm text-ink/40"></p>
               <div class="flex gap-3">
-                <button id="btnClearAll" class="font-body text-sm font-medium text-ink/40 hover:text-red-500 transition px-4 py-2">Clear All</button>
+                <button id="btnClearAll" class="btn-secondary-sm is-danger">Clear All</button>
                 <button id="btnAction" disabled
                         class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-8 py-3 rounded-xl transition shadow-lg shadow-accent/20 hover:shadow-accent/30 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-accent">
                   Run
@@ -3356,7 +3386,7 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                 Export to Google Docs
               </button>
-              <button id="btnStartOver" class="font-body font-medium text-sm text-ink/35 hover:text-ink/60 px-4 py-2.5 transition ml-auto">&larr; Start Over</button>
+              <button id="btnStartOver" class="btn-secondary-sm ml-auto">&larr; Start Over</button>
             </div>
           </section>
 
@@ -3376,7 +3406,7 @@
                 <button id="btnRetry" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-8 py-3 rounded-xl transition">
                   Try Again &mdash; Keep My Files
                 </button>
-                <button id="btnRetryFresh" class="font-body font-medium text-sm text-ink/40 hover:text-ink/60 px-6 py-3 rounded-xl transition">
+                <button id="btnRetryFresh" class="btn-secondary-sm">
                   Start Fresh
                 </button>
               </div>
@@ -3568,7 +3598,7 @@
               <section id="studioSourcesPanel" class="studio-panel studio-sources" aria-labelledby="studioSourcesTitle">
                 <div class="studio-panel-head">
                   <h3 id="studioSourcesTitle">Sources</h3>
-                  <a class="studio-link" href="#knowledge">+ Add</a>
+                  <button type="button" class="btn-secondary-sm" id="studioAddBtn" aria-haspopup="dialog">+ Add a source</button>
                 </div>
                 <label id="studioSelectAllRow" class="studio-selectall" hidden>
                   <input type="checkbox" id="studioSelectAll" />
@@ -3710,15 +3740,17 @@
           <!-- Tutor Landing Page -->
           <div class="tutor-landing" id="tutorLanding">
             <h2>Tutor</h2>
+            <div class="tutor-landing-bar">
             <div class="tutor-landing-search">
               <input type="text" id="tutorLandingSearch" placeholder="Search your chats..." aria-label="Search tutor chats" />
               <svg class="tutor-landing-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
-            <div class="tutor-landing-results" id="tutorLandingResults"></div>
-            <button class="tutor-landing-newchat" id="tutorLandingNewChat" aria-label="Start a new chat">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              New chat
+            <button class="tutor-landing-newchat" id="tutorLandingNewChat" aria-label="Start a new chat" title="New chat">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span class="tutor-newchat-label">New chat</span>
             </button>
+            </div>
+            <div class="tutor-landing-results" id="tutorLandingResults"></div>
           </div>
           <!-- Tutor Chat Shell -->
           <div class="tutor-shell" id="tutorShell">
@@ -3827,11 +3859,11 @@
             <h3 class="text-lg">Select from Knowledge Bay</h3>
             <p class="text-xs text-ink/45" id="kbPickerSubtitle">Choose a saved resource</p>
           </div>
-          <button class="btn-nav" id="kbPickerClose">Close</button>
+          <button class="btn-secondary-sm" id="kbPickerClose">Close</button>
         </div>
         <div class="modal-body" id="kbPickerList"></div>
         <div class="modal-foot">
-          <button class="btn-nav" id="kbPickerCancel">Cancel</button>
+          <button class="btn-secondary-sm" id="kbPickerCancel">Cancel</button>
           <button id="kbPickerConfirm" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition disabled:opacity-40" disabled>Attach selected</button>
         </div>
       </div>
@@ -3845,11 +3877,11 @@
             <h3 class="text-lg">Attach Knowledge Bay files</h3>
             <p class="text-xs text-ink/45">Pick resources to ground this chat in your notes</p>
           </div>
-          <button class="btn-nav" id="tutorAttachClose">Close</button>
+          <button class="btn-secondary-sm" id="tutorAttachClose">Close</button>
         </div>
         <div class="modal-body" id="tutorAttachList"></div>
         <div class="modal-foot">
-          <button class="btn-nav" id="tutorAttachCancel">Cancel</button>
+          <button class="btn-secondary-sm" id="tutorAttachCancel">Cancel</button>
           <button id="tutorAttachConfirm" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition">Save attachments</button>
         </div>
       </div>
@@ -3875,7 +3907,7 @@
       </div>
       <div class="modal-foot">
         <div style="margin-right:auto">
-          <button id="scrapePreviewDiscard" class="btn-nav">Discard</button>
+          <button id="scrapePreviewDiscard" class="btn-secondary-sm">Discard</button>
         </div>
         <button id="scrapePreviewSave" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition">Save to Knowledge Bay</button>
       </div>
@@ -3898,7 +3930,7 @@
         <div class="kb-reader-foot-left">
           <button id="kbReaderDelete" class="font-body font-semibold text-sm px-4 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition">Delete</button>
         </div>
-        <button id="kbReaderCopy" class="btn-nav hidden">Copy text</button>
+        <button id="kbReaderCopy" class="btn-secondary-sm hidden">Copy text</button>
         <button id="kbReaderDone" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition">Done</button>
       </div>
     </div>
@@ -3957,7 +3989,7 @@
           <h3 class="text-lg" id="exportPickerTitle">Export to Google Docs</h3>
           <p class="text-xs text-ink/45">Where should this go?</p>
         </div>
-        <button class="btn-nav" id="exportPickerClose">Close</button>
+        <button class="btn-secondary-sm" id="exportPickerClose">Close</button>
       </div>
       <div class="modal-body">
         <div class="export-picker-choice">
@@ -4004,7 +4036,7 @@
           <h3 class="text-lg" id="moveModalTitle">Back up before we move</h3>
           <p class="text-xs text-ink/45">Your saved items only travel through Google Drive sync.</p>
         </div>
-        <button type="button" class="btn-nav" id="moveModalClose">Close</button>
+        <button type="button" class="btn-secondary-sm" id="moveModalClose">Close</button>
       </div>
       <div class="modal-body" id="moveModalBody" aria-live="polite"></div>
       <div class="modal-foot">
@@ -4015,6 +4047,33 @@
   </div>
 
   <!-- ============ STUDY STUDIO DIALOG ============ -->
+  <!-- ============ STUDY STUDIO: ADD A SOURCE (same pick-or-upload experience as the Tutor attach button; never leaves the Studio) ============ -->
+  <div id="studioAddModal" class="modal-overlay">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="studioAddTitle">
+      <div class="modal-head">
+        <div>
+          <h3 class="text-lg" id="studioAddTitle">Add a source</h3>
+          <p class="text-xs text-ink/45">Tick items from your Knowledge Bay, or add a file. New files are saved to your Knowledge Bay.</p>
+        </div>
+        <button type="button" class="studio-close" id="studioAddClose" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <button type="button" class="studio-add-drop" id="studioAddDrop">Drop a file here or <span class="text-accent underline">browse</span></button>
+        <input type="file" id="studioAddFile" multiple class="hidden" tabindex="-1" aria-hidden="true" />
+        <input type="search" id="studioAddSearch" class="studio-add-search" placeholder="Search your Knowledge Bay..." aria-label="Search your Knowledge Bay" />
+        <div id="studioAddList" class="studio-source-list"></div>
+      </div>
+      <div class="modal-foot studio-dialog-foot">
+        <div id="studioAddMeter" class="studio-meter">
+          <p id="studioAddMeterText" class="studio-meter-text"></p>
+          <div class="studio-meter-bar" role="meter" id="studioAddMeterBar" aria-label="Amount of source material" aria-valuemin="0" aria-valuemax="900000" aria-valuenow="0" aria-valuetext=""><span class="studio-meter-fill" id="studioAddMeterFill"></span></div>
+          <p id="studioAddReason" class="studio-reason" role="status"></p>
+        </div>
+        <div class="studio-foot-actions"><button type="button" class="studio-btn primary" id="studioAddDone">Done</button></div>
+      </div>
+    </div>
+  </div>
+
   <div id="studioDialog" class="modal-overlay studio-dialog">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="studioDialogTitle">
       <div class="modal-head">
@@ -4094,11 +4153,11 @@
           <h3 class="text-lg">Attach from Knowledge Bay</h3>
           <p class="text-xs text-ink/45">Pick the resources you want referenced</p>
         </div>
-        <button class="btn-nav" id="refsKbAttachClose">Close</button>
+        <button class="btn-secondary-sm" id="refsKbAttachClose">Close</button>
       </div>
       <div class="modal-body" id="refsKbAttachList"></div>
       <div class="modal-foot">
-        <button class="btn-nav" id="refsKbAttachCancel">Cancel</button>
+        <button class="btn-secondary-sm" id="refsKbAttachCancel">Cancel</button>
         <button id="refsKbAttachConfirm" class="font-body font-semibold text-sm bg-accent hover:bg-accent-deep text-white px-5 py-2 rounded-lg transition disabled:opacity-40" disabled>Attach selected</button>
       </div>
     </div>
@@ -4202,7 +4261,7 @@
     };
 
     const MODE_META = {
-      transcribe: { btnLabel: 'Transcribe', title: 'Transcribe', sub: 'Upload handwritten pages to convert to digital text.', resultTitle: 'Your Transcribed Text', resultSub: 'Review, edit if needed, then export.', ext: 'txt' },
+      transcribe: { btnLabel: 'Transcribe handwriting', title: 'Handwriting transcription', sub: 'Upload handwritten pages to convert to digital text.', resultTitle: 'Your Handwriting Transcription', resultSub: 'Review, edit if needed, then export.', ext: 'txt' },
       template:   { btnLabel: 'Generate Template', title: 'Template Generator', sub: 'Upload your assignment and get a structured outline.', resultTitle: 'Your Assignment Template', resultSub: 'A structured outline to guide your writing.', ext: 'md' },
       reviewer:   { btnLabel: 'Review Assignment', title: 'General Assignment Reviewer', sub: 'Upload your draft and get actionable feedback.', resultTitle: 'Your Assignment Review', resultSub: 'Actionable feedback to strengthen your draft.', ext: 'md' },
     };
@@ -4251,7 +4310,7 @@
     const AUTH_TIMEOUT_MS = 20000;
     const CONSENT_KEY = 'sth_consent';
     // Bump whenever the effective date on privacy.html or terms.html changes: everyone is asked to accept again
-    const TERMS_VERSION = '2026-12-10';
+    const TERMS_VERSION = '2026-12-18';
 
     // Storage can be blocked or full (private modes, policies): the app must still open for the visit
     function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -4259,8 +4318,22 @@
     function storageRemove(key) { try { localStorage.removeItem(key); } catch { /* storage blocked */ } }
 
     let storageNoteDismissed = false;
+    let storageMemoryOnly = false; // chats / Knowledge Bay could not be written: they live in memory until the tab closes
+    const STORAGE_NOTE_BASE = 'Your browser is blocking storage, so you will need to enter the code and tick the box on each visit, and your work may not be saved on this device.';
+    const STORAGE_NOTE_MEMORY = 'Your browser is blocking storage, so your chats and Knowledge Bay files are kept only until you close or reload this tab. Allow site data for this site to keep them.';
     function showStorageNote() {
-      if (!storageNoteDismissed) document.getElementById('storageNote').hidden = false;
+      const note = document.getElementById('storageNote');
+      const span = note.querySelector('span');
+      if (span) span.textContent = storageMemoryOnly ? STORAGE_NOTE_MEMORY : STORAGE_NOTE_BASE;
+      if (!storageNoteDismissed) note.hidden = false;
+    }
+    // A write the browser refuses on principle (storage blocked), as opposed to a full disk (quota): the app carries on in memory and says so once
+    function isStorageBlockedError(err) {
+      return !!err && (['SecurityError', 'InvalidStateError', 'NotAllowedError'].includes(err.name) || /No available storage method/i.test(String(err.message || '')));
+    }
+    function noteMemoryOnly() {
+      storageMemoryOnly = true;
+      showStorageNote();
     }
 
     // Everything behind the gate stays out of the tab order until unlock
@@ -4731,6 +4804,7 @@
 
       // Tutor attach modal
       tutorAttachModal:     $('tutorAttachModal'),
+      studioAddModal:       $('studioAddModal'),
       tutorAttachList:      $('tutorAttachList'),
       tutorAttachConfirm:   $('tutorAttachConfirm'),
       tutorAttachClose:     $('tutorAttachClose'),
@@ -5012,7 +5086,7 @@
     }
 
     function historyEmptyHtml(filter) {
-      const text = filter === 'documents' ? 'No saved documents yet.<br>Results from Transcribe, Template and Reviewer appear here.'
+      const text = filter === 'documents' ? 'No saved documents yet.<br>Results from Handwriting transcription, Template and Reviewer appear here.'
         : filter === 'studio' ? 'No study aids yet.<br>Make one in Study Studio and it will be listed here.'
         : 'No saved generations yet.<br>Your results will appear here after processing.';
       return `<div class="history-empty"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p>${text}</p></div>`;
@@ -5170,28 +5244,14 @@
       if (!_historyCurrentEntry) return;
       const entry = _historyCurrentEntry;
       try {
-        const token = await ensureGoogleToken();
         const meta  = MODE_META[entry.mode];
         const title = exportDocTitle(meta?.resultTitle || entry.mode, entry.timestamp);
-        const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title }),
-        });
-        if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
-        const doc = await createRes.json();
-        recordCreatedDoc(doc.documentId, title);
         const requests = ['template', 'reviewer'].includes(entry.mode)
           ? markdownToDocsRequests(entry.resultText)
           : [{ insertText: { location: { index: 1 }, text: entry.resultText } }];
-        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${doc.documentId}:batchUpdate`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requests }),
-        });
-        if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
+        const docId = await docsCreateAndFill(title, requests);
         showToast('Exported to Google Docs!');
-        window.open(`https://docs.google.com/document/d/${doc.documentId}/edit`, '_blank');
+        openExportedDoc(docId);
       } catch (err) {
         if (err.googleAuthHandled) return;
         handleAppError('Couldn\u2019t create Google Doc. Check permissions and try again.', err);
@@ -5236,6 +5296,8 @@
         document.getElementById('confirmOk').textContent = okLabel;
         const overlay = document.getElementById('confirmOverlay');
         overlay.classList.add('open');
+        const previousFocus = document.activeElement;
+        document.getElementById('confirmCancel').focus(); // the safe choice has focus
 
         const cleanup = (result) => {
           overlay.classList.remove('open');
@@ -5243,6 +5305,7 @@
           cancelBtn.removeEventListener('click', onCancel);
           overlay.removeEventListener('click', onBackdrop);
           document.removeEventListener('keydown', onKey);
+          if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus();
           resolve(result);
         };
 
@@ -5251,7 +5314,7 @@
         const onOk      = () => cleanup(true);
         const onCancel  = () => cleanup(false);
         const onBackdrop = (e) => { if (e.target === overlay) cleanup(false); };
-        const onKey     = (e) => { if (e.key === 'Escape') cleanup(false); if (e.key === 'Enter') cleanup(true); };
+        const onKey     = (e) => { if (e.key === 'Escape') cleanup(false); if (e.key === 'Enter' && !(e.target instanceof Element && e.target.closest('#confirmOverlay button'))) cleanup(true); };
 
         okBtn.addEventListener('click', onOk);
         cancelBtn.addEventListener('click', onCancel);
@@ -7593,6 +7656,7 @@
             this.rev = rev;
           });
         } catch (err) {
+          if (isStorageBlockedError(err)) { noteMemoryOnly(); return; } // kept in memory for this visit
           throw new AppError('STORE-507', { safeMessage: err && err.name ? `Storage write failed (${err.name})` : 'Storage write failed' });
         }
         tabSync.post('kb');
@@ -7893,23 +7957,26 @@
       return _loadedScripts.get(src);
     }
 
-    async function kbHandleFiles(fileList) {
-      const files = Array.from(fileList);
-      if (!files.length) return;
-
-      dom.kbExtractingNote.classList.remove('hidden');
-
-      let added = 0, failed = 0;
-      for (const file of files) {
-        dom.kbExtractingLabel.textContent = `Processing ${file.name}\u2026`;
+    // Saves files to the Knowledge Bay one by one (an error toast per failed file); returns the saved entries. Used by the Knowledge Bay page and the Study Studio.
+    async function kbSaveFiles(fileList, onEach) {
+      const saved = [];
+      for (const file of Array.from(fileList || [])) {
+        if (onEach) onEach(file);
         try {
-          await kb.add(file);
-          added++;
+          saved.push(await kb.add(file));
         } catch (e) {
-          failed++;
           showToast(e instanceof AppError ? errorToastText(e) : (e.message || `Failed to add ${file.name}`), 'error');
         }
       }
+      return saved;
+    }
+
+    async function kbHandleFiles(fileList) {
+      if (!Array.from(fileList).length) return;
+
+      dom.kbExtractingNote.classList.remove('hidden');
+      const saved = await kbSaveFiles(fileList, (file) => { dom.kbExtractingLabel.textContent = `Processing ${file.name}\u2026`; });
+      const added = saved.length;
 
       dom.kbExtractingNote.classList.add('hidden');
       if (added) showToast(`${added} item${added > 1 ? 's' : ''} saved to Knowledge Bay`);
@@ -8504,6 +8571,7 @@
       }
 
       if (name !== 'studio' && studio.dialog.tool) studio.closeDialog(false);
+      if (name !== 'studio' && studio.addOpen()) studio.closeAdd();
       if (name === 'studio') studio.show(arg).catch(err => console.warn('[STH] Study Studio view failed:', err));
       if (name === 'audio') audio.show(arg).catch(err => console.warn('[STH] Audio view failed:', err));
       if (name === 'pdf') pdfTools.show(); else pdfTools.suspend();
@@ -9500,7 +9568,7 @@
     // One run is one job group, a member per request. Used only from the v7 release on, against a v7 server, with background jobs on and
     // room on this device; anything else (also a job path the server turns down) runs directly, as before.
     const TOOL_JOB_TEXT = {
-      transcribe: { name: 'Your transcription', verb: 'Transcribing' },
+      transcribe: { name: 'Your handwriting transcription', verb: 'Transcribing handwriting' },
       template: { name: 'Your template', verb: 'Making your template' },
       reviewer: { name: 'Your review', verb: 'Reviewing your assignment' },
     };
@@ -9926,25 +9994,9 @@
         const { mode, text } = snap;
         const meta = MODE_META[mode];
         const title = exportDocTitle(meta.resultTitle);
-
-        const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title }),
-        });
-        if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
-        const doc = await createRes.json();
-        recordCreatedDoc(doc.documentId, title);
-
-        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${doc.documentId}:batchUpdate`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requests: ['template', 'reviewer'].includes(mode) ? markdownToDocsRequests(text) : [{ insertText: { location: { index: 1 }, text } }] }),
-        });
-        if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
-
+        const docId = await docsCreateAndFill(title, ['template', 'reviewer'].includes(mode) ? markdownToDocsRequests(text) : [{ insertText: { location: { index: 1 }, text } }], token);
         showToast('Exported to Google Docs!');
-        window.open(`https://docs.google.com/document/d/${doc.documentId}/edit`, '_blank');
+        openExportedDoc(docId);
       } catch (error) {
         handleAppError('Couldn\u2019t create Google Doc. Check permissions and try again.', error);
       }
@@ -10014,24 +10066,62 @@
       return googleTokenInflight;
     }
 
+    // The token an export used may have ended without the page knowing (a 401). Drop it and ask for a new one the way every other path does
+    // (the sync renewal for a connected person, the export client for anyone else), then run the call again ONCE.
+    function dropGoogleAccessTokens() {
+      state.googleAccessToken = null;
+      state.googleTokenExpiresAt = 0;
+      if (state.driveSyncToken) onSyncTokenEnded();
+    }
+
+    async function withDocsToken(run, firstToken) {
+      let token = firstToken || await ensureGoogleToken();
+      try { return await run(token); }
+      catch (err) {
+        if (!err || err.status !== 401) throw err;
+        dropGoogleAccessTokens();
+        token = await ensureGoogleToken();
+        return await run(token); // a second 401 goes to the caller as it is
+      }
+    }
+
+    // Makes the Doc and fills it. A retry after a 401 reuses a Doc that was already made, so there is never a second one
+    async function docsCreateAndFill(title, requests, token) {
+      let docId = null;
+      return withDocsToken(async (tk) => {
+        if (!docId) {
+          const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${tk}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title }),
+          });
+          if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
+          docId = (await createRes.json()).documentId;
+          recordCreatedDoc(docId, title);
+        }
+        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${tk}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests }),
+        });
+        if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
+        return docId;
+      }, token);
+    }
+
+    // Opens the exported Doc. After a wait (the export), iOS Safari and pop-up blockers refuse window.open: then a visible "Open Doc" button
+    // keeps the link, and its tap is a new user gesture that opens it
+    function openExportedDoc(docId) {
+      const url = `https://docs.google.com/document/d/${docId}/edit`;
+      let w = null;
+      try { w = window.open(url, '_blank'); } catch { w = null; }
+      if (!w) showToast('Exported to Google Docs. Your browser did not open it.', 'success', { actionLabel: 'Open Doc', action: () => { window.open(url, '_blank'); }, persistent: true });
+    }
+
     async function createGoogleDocFromContent(title, content) {
-      const token = await ensureGoogleToken();
-      const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
-      });
-      if (!createRes.ok) throw driveHttpError('Docs create failed', createRes.status);
-      const doc = await createRes.json();
-      recordCreatedDoc(doc.documentId, title);
-      const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${doc.documentId}:batchUpdate`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requests: [{ insertText: { location: { index: 1 }, text: content } }] }),
-      });
-      if (!updateRes.ok) throw driveHttpError('Docs update failed', updateRes.status);
-      window.open(`https://docs.google.com/document/d/${doc.documentId}/edit`, '_blank');
-      return doc.documentId;
+      const docId = await docsCreateAndFill(title, [{ insertText: { location: { index: 1 }, text: content } }]);
+      openExportedDoc(docId);
+      return docId;
     }
 
     function extractDocIdFromUrl(url) {
@@ -10123,21 +10213,23 @@
     const docsHttpError = (label, status) => driveHttpError(label, status);
 
     async function appendToGoogleDoc(docId, content) {
-      const token = await ensureGoogleToken();
-      const getRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+      const docData = await withDocsToken(async (token) => { // a 401 renews the token and runs the whole read-and-append again once
+        const getRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        if (!getRes.ok) throw docsHttpError('Docs get failed', getRes.status);
+        const data = await getRes.json();
+        const body = data.body.content;
+        const endIndex = body[body.length - 1].endIndex - 1;
+        const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests: [{ insertText: { location: { index: endIndex }, text: `\n\n${content}` } }] }),
+        });
+        if (!updateRes.ok) throw docsHttpError('Docs update failed', updateRes.status);
+        return data;
       });
-      if (!getRes.ok) throw docsHttpError('Docs get failed', getRes.status);
-      const docData = await getRes.json();
-      const body = docData.body.content;
-      const endIndex = body[body.length - 1].endIndex - 1;
-      const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requests: [{ insertText: { location: { index: endIndex }, text: `\n\n${content}` } }] }),
-      });
-      if (!updateRes.ok) throw docsHttpError('Docs update failed', updateRes.status);
-      window.open(`https://docs.google.com/document/d/${docId}/edit`, '_blank');
+      openExportedDoc(docId);
       return { docId, title: docData.title };
     }
 
@@ -11914,6 +12006,7 @@
             this.rev = rev;
           });
         } catch (err) {
+          if (isStorageBlockedError(err)) { noteMemoryOnly(); return; } // kept in memory for this visit
           throw new AppError('STORE-507', { safeMessage: err && err.name ? `Storage write failed (${err.name})` : 'Storage write failed' });
         }
         if (merged) this.renderSidebarList();
@@ -12737,6 +12830,7 @@
             codeLine.textContent = `Code ${msg.errorCode}`;
             const copyBtn = document.createElement('button');
             copyBtn.type = 'button';
+            copyBtn.className = 'btn-secondary-sm';
             copyBtn.textContent = 'Copy details';
             copyBtn.addEventListener('click', () => copyErrorDetails({ code: msg.errorCode, time: msg.errorTime || new Date().toISOString() }));
             codeLine.appendChild(copyBtn);
@@ -16013,14 +16107,15 @@
       },
 
       // Redraws a list and keeps the keyboard focus on the same checkbox
-      drawList(container, peek) {
+      drawList(container, peek, query = '') {
         const focused = document.activeElement && container.contains(document.activeElement) ? document.activeElement.dataset.studioSource : null;
         if (kb.loading) { renderSkeleton(container, 'skeleton-studio-row', 4); return; }
         container.removeAttribute('aria-busy');
-        const items = kb.list();
+        const q = query.trim().toLowerCase();
+        const items = kb.list().filter(it => !q || String(it.name).toLowerCase().includes(q));
         container.innerHTML = items.length
           ? items.map(it => this.rowHtml(it, peek)).join('')
-          : '<p class="studio-source-empty">Your Knowledge Bay is empty. Add notes, PDFs or links first.</p><a class="studio-btn" href="#knowledge">Go to Knowledge Bay</a>';
+          : q ? '<p class="studio-source-empty">No sources match your search.</p>' : '<p class="studio-source-empty">Your Knowledge Bay is empty. Add notes, PDFs or links first.</p>' + (container.id === 'studioSourceList' ? '<button type="button" class="studio-btn" data-studio-add>Add a source</button>' : '');
         if (focused) { const cb = [...container.querySelectorAll('input[data-studio-source]')].find(c => c.dataset.studioSource === focused); if (cb) cb.focus(); }
       },
 
@@ -16033,6 +16128,7 @@
         this.el('studioSourceHint').textContent = !kb.loading && kb.cache.some(i => i.type === 'pdf' && !(i.schemaVersion >= 3))
           ? 'Page numbers are saved for PDFs added from now on. Re-add older PDFs if you want page references.' : '';
         if (this.dialog.tool) this.drawList(this.el('studioDialogSources'), false);
+        if (this.addOpen()) this.drawList(this.el('studioAddList'), false, this.el('studioAddSearch').value);
         this.syncSelectionViews();
       },
 
@@ -16057,6 +16153,7 @@
         this.el('studioSourcesReason').textContent = plan.count || plan.unusable.length ? plan.reason : '';
         this.el('studioMeter').hidden = kb.loading || !kb.cache.length;
         this.updateTools();
+        if (this.addOpen()) this.drawMeter(plan, { box: 'studioAddMeter', text: 'studioAddMeterText', bar: 'studioAddMeterBar', fill: 'studioAddMeterFill' }), this.el('studioAddReason').textContent = plan.count || plan.unusable.length ? plan.reason : '';
         if (this.dialog.tool) this.drawDialogState(plan);
       },
 
@@ -16624,6 +16721,30 @@
         this.syncSelectionViews();
       },
 
+      // ── add a source (in place: tick Knowledge Bay items, or save a file there and tick it) ──
+      addOpen() { return this.wired && this.el('studioAddModal').classList.contains('open'); },
+      openAdd() {
+        this.wire();
+        if (this.addOpen() || this.dialog.tool) return;
+        this.el('studioAddSearch').value = '';
+        this.el('studioAddModal').classList.add('open');
+        this.renderSources();
+        queueMicrotask(() => this.el('studioAddDrop').focus()); // after the Escape handler has noted the opener
+      },
+      closeAdd() { this.el('studioAddModal').classList.remove('open'); },
+      async addFiles(fileList) {
+        const drop = this.el('studioAddDrop');
+        if (drop.getAttribute('aria-busy') === 'true') return;
+        drop.setAttribute('aria-busy', 'true');
+        try {
+          const saved = await kbSaveFiles(fileList);
+          for (const entry of saved) if (studioEstimate(entry).state !== 'notUsable') this.selection.add(entry.id);
+          if (saved.length) { this.saveSelection(); showToast(`${saved.length} added to your sources and saved to Knowledge Bay`); }
+          renderKbGrid();
+          this.renderSources();
+        } finally { drop.removeAttribute('aria-busy'); }
+      },
+
       // ── dialog ──
       openDialog(tool, prefill = {}) {
         const t = STUDIO_TOOLS[tool];
@@ -17055,6 +17176,21 @@
         this.el('studioSourceList').addEventListener('change', onRowChange);
         this.el('studioDialogSources').addEventListener('change', onRowChange);
         this.el('studioSourceList').addEventListener('click', (e) => { const peek = e.target.closest('[data-studio-peek]'); if (peek) openKbReader(peek.dataset.studioPeek, 'studio'); });
+        this.el('studioAddList').addEventListener('change', onRowChange);
+        this.el('studioAddBtn').addEventListener('click', () => this.openAdd());
+        this.el('studioSourceList').addEventListener('click', (e) => { if (e.target.closest('[data-studio-add]')) this.openAdd(); });
+        this.el('studioAddClose').addEventListener('click', () => this.closeAdd());
+        this.el('studioAddDone').addEventListener('click', () => this.closeAdd());
+        this.el('studioAddModal').addEventListener('click', (e) => { if (e.target === this.el('studioAddModal')) this.closeAdd(); });
+        this.el('studioAddSearch').addEventListener('input', () => this.drawList(this.el('studioAddList'), false, this.el('studioAddSearch').value));
+        const drop = this.el('studioAddDrop'), fileIn = this.el('studioAddFile');
+        fileIn.accept = SUPPORTED_ACCEPT;
+        drop.addEventListener('click', () => fileIn.click());
+        fileIn.addEventListener('click', (e) => { e.target.value = null; });
+        fileIn.addEventListener('change', (e) => this.addFiles(e.target.files));
+        ['dragenter', 'dragover'].forEach(evt => this.el('studioAddModal').addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add('dragover'); }));
+        ['dragleave', 'drop'].forEach(evt => this.el('studioAddModal').addEventListener(evt, (e) => { e.preventDefault(); if (evt === 'drop' || e.target === this.el('studioAddModal')) drop.classList.remove('dragover'); }));
+        this.el('studioAddModal').addEventListener('drop', (e) => this.addFiles(e.dataTransfer.files));
         this.el('studioSelectAll').addEventListener('change', (e) => this.selectAll(e.target.checked));
         this.el('studioToolGrid').addEventListener('click', (e) => {
           const tile = e.target.closest('.studio-tile');
@@ -19601,18 +19737,40 @@
       { el: document.getElementById('historyResultModal'), close: () => document.getElementById('historyResultModal').classList.remove('open') },
       { el: dom.kbPickerModal,       close: closeKbPicker },
       { el: dom.tutorAttachModal,    close: closeTutorAttach },
+      { el: dom.studioAddModal,      close: () => studio.closeAdd() },
       { el: dom.refsKbAttachModal,   close: closeRefsKbAttach },
       { el: dom.scrapePreviewModal,  close: closeScrapePreview }
     ];
     const modalOpeners = new Map();
+    // Keyboard: focus moves into a modal when it opens and Tab / Shift+Tab stay inside the topmost one
+    const MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const modalFocusables = (root) => [...root.querySelectorAll(MODAL_FOCUSABLE)].filter(el => el.getClientRects().length > 0);
     escapeModals.forEach(m => new MutationObserver(() => {
-      if (m.el.classList.contains('open')) { if (!modalOpeners.has(m.el)) modalOpeners.set(m.el, document.activeElement); }
+      if (m.el.classList.contains('open')) {
+        if (!modalOpeners.has(m.el)) {
+          modalOpeners.set(m.el, document.activeElement);
+          setTimeout(() => { if (m.el.classList.contains('open') && !m.el.contains(document.activeElement)) { const f = modalFocusables(m.el)[0]; if (f) f.focus(); } }, 0);
+        }
+      }
       else if (modalOpeners.has(m.el)) {
         const opener = modalOpeners.get(m.el);
         modalOpeners.delete(m.el);
         if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function' && !m.el.contains(opener)) opener.focus();
       }
     }).observe(m.el, { attributes: true, attributeFilter: ['class'] }));
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Tab' || e.defaultPrevented) return;
+      const confirmEl = document.getElementById('confirmOverlay');
+      const open = confirmEl.classList.contains('open') ? [{ el: confirmEl }] : escapeModals.filter(m => m.el.classList.contains('open'));
+      if (!open.length) return;
+      const top = open.reduce((a, b) => (b.el.compareDocumentPosition(a.el) & Node.DOCUMENT_POSITION_PRECEDING) ? b : a).el;
+      const items = modalFocusables(top);
+      if (!items.length) { e.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1], active = document.activeElement;
+      if (!top.contains(active)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    });
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (document.getElementById('confirmOverlay').classList.contains('open')) return;
@@ -19651,7 +19809,7 @@
     // quietest point and kept in IndexedDB `sth_audio`. One background job group (kind 'audio', mode audio_transcribe) sends one chunk (piece plus 6 s lead and
     // tail) per member, one at a time, and the answers are stitched into a transcript. It is invisible unless the server's hello says v >= 9 and the switch is on.
     const AUDIO_FLAG_KEY = 'sth_flag_audio'; // owner preview: '1' shows the feature against a v9 server before the release
-    const AUDIO_RELEASE_MS = 0; // 0 = not released; the release PR sets the date
+    const AUDIO_RELEASE_MS = 1797552000000; // 2026-12-18T00:00:00Z (Date.UTC(2026, 11, 18)); 0 = not released. Audio is shown only when the server hello says v >= 9
     const AUDIO_ORIGIN = 'https://studenttools.jelliapps.com';
     const AUDIO_SR = 16000, AUDIO_KBPS = 32, AUDIO_SPF = 576, AUDIO_FRAME_BYTES = 144, AUDIO_FRAME_SEC = AUDIO_SPF / AUDIO_SR; // 36 ms, 144 bytes, 4,000 bytes a second
     const AUDIO_LEAD_FRAMES = 166; // 6 s of lead and of tail
