@@ -493,5 +493,72 @@ validate('sth-workflow-v8-bundle.json', {
     void added;
   },
 });
+validate('sth-workflow-v9-bundle.json', {
+  noDrive: true,
+  check: ({ wf }) => {
+    const v8 = JSON.parse(fs.readFileSync(path.join(__dirname, 'sth-workflow-v8-bundle.json'), 'utf8'));
+    const v8by = new Map(v8.nodes.map((n) => [n.name, n]));
+    const by = new Map(wf.nodes.map((n) => [n.name, n]));
+    const raw = JSON.stringify(wf);
+    const names = wf.nodes.map((n) => n.name);
+    const luaSrc = (f) => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8').replace(/\n+$/, '');
+    const body = (nm) => by.get(nm).parameters.jsonBody;
+    ok(JSON.stringify(wf.settings) === JSON.stringify(v8.settings) && wf.settings.executionTimeout === 720 && wf.settings.saveDataSuccessExecution === 'none' && wf.settings.saveDataErrorExecution === 'none', 'settings as v8 (time-out 720: job 600 + grace 60 + margin; 0 would let a stuck run hold its binary and its temp file; do not save executions)');
+    ok(!/AIza[0-9A-Za-z_-]{30,}|ya29\.|ghp_[A-Za-z0-9]{20,}|-----BEGIN/.test(raw) && !/Bearer [A-Za-z0-9._-]{20,}/.test(raw) && !/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./.test(raw), 'no embedded keys or tokens');
+    const credKey = (n) => Object.values(n.credentials || {}).map((c) => c.name + '|' + c.id);
+    const liveCreds = new Set(live.nodes.flatMap(credKey)); liveCreds.add('STH JWT|SELECT-STH-JWT');
+    ok(wf.nodes.flatMap(credKey).every((k) => liveCreds.has(k)), 'only credential references that already exist (no new credential)');
+    const NEW = ['Job - Audio Admit', 'Audio - Job?', 'Audio - Validate', 'Audio - Valid?', 'Audio - Build Request', 'Audio - Mark Gemini', 'Audio - Call Gemini', 'Audio - Parse', 'Audio - Settle', 'Audio - Direct Refuse', 'Audio - Alarm?', 'Audio - Alarm Once', 'Audio - Alarm', 'Audio - Budget Read', 'Audio - Budget Reply'];
+    const added = names.filter((n) => !v8by.has(n));
+    ok(added.slice().sort().join('|') === NEW.slice().sort().join('|'), 'v9 adds exactly the 15 audio nodes to v8', added);
+    ok(v8.nodes.every((n) => by.has(n.name)) && wf.nodes.length === 226 && v8.nodes.length === 211, 'v9 removes nothing from v8 (226 nodes, v8: 211, +15)', wf.nodes.length);
+    const sig = (n) => JSON.stringify({ p: n.parameters, c: n.credentials, e: n.onError, t: n.type, v: n.typeVersion, d: n.disabled, r: n.retryOnFail, m: n.maxTries, w: n.waitBetweenTries, x: n.position, i: n.id, wid: n.webhookId });
+    const changed = wf.nodes.filter((n) => v8by.has(n.name) && sig(v8by.get(n.name)) !== sig(n)).map((n) => n.name);
+    ok(changed.slice().sort().join('|') === ['Route by Mode', 'Extract Scanned PDF Bytes', 'Job - Pick Envelope', 'Job - Read Request', 'Job - Plan', 'Job - Route Op', 'Job - Status Reply', 'Job - Cancel', 'Job - Store Outcome', 'Job - Error Is Job?', 'Job - Error Outcome', 'Job - Claim'].sort().join('|'), 'v9 changes exactly these 12 job-engine nodes; every other node (Job - Error Lookup included: a plain GET as in v8) is byte-identical to v8', changed);
+    // connections: every v8 edge stays except the one that moves (the unknown-mode fallback is output 15 now)
+    const edges = (w) => { const s2 = new Set(); for (const [f, v] of Object.entries(w.connections)) v.main.forEach((arr, i) => (arr || []).forEach((c) => s2.add(`${f}[${i}] -> ${c.node}`))); return s2; };
+    const e8 = edges(v8), e9 = edges(wf);
+    ok([...e8].filter((e) => !e9.has(e)).join() === 'Route by Mode[14] -> Route - Unknown Mode', 'the only v8 connection that goes is the unknown-mode fallback, which moves to output 15');
+    const newEdges = [...e9].filter((e) => !e8.has(e)).sort();
+    const want = ['Audio - Budget Read[0] -> Audio - Budget Reply', 'Audio - Build Request[0] -> Audio - Mark Gemini', 'Audio - Call Gemini[0] -> Audio - Parse', 'Audio - Direct Refuse[0] -> Job - Sync?', 'Audio - Job?[0] -> Audio - Validate', 'Audio - Job?[1] -> Audio - Direct Refuse', 'Audio - Mark Gemini[0] -> Audio - Call Gemini', 'Audio - Parse[0] -> Audio - Settle', 'Audio - Settle[0] -> Job - Store Outcome', 'Audio - Valid?[0] -> Audio - Build Request', 'Audio - Valid?[1] -> Audio - Settle', 'Audio - Validate[0] -> Audio - Valid?', 'Job - Audio Admit[0] -> Job - Admit Result', 'Job - Route Op[10] -> Audio - Budget Read', 'Job - Route Op[9] -> Job - Audio Admit', 'Job - Store Outcome[0] -> Audio - Alarm?', 'Audio - Alarm?[0] -> Audio - Alarm Once', 'Audio - Alarm Once[0] -> Audio - Alarm', 'Route by Mode[14] -> Audio - Job?', 'Route by Mode[15] -> Route - Unknown Mode'].sort();
+    ok(JSON.stringify(newEdges) === JSON.stringify(want), 'new connections are exactly the audio wiring', newEdges.filter((e) => !want.includes(e)).concat(want.filter((e) => !newEdges.includes(e))));
+    // webhooks: five, same as v8, nothing new is reachable from outside
+    const wh = wf.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook');
+    ok(wh.length === 5 && JSON.stringify(wh.map((w) => [w.name, w.parameters.path, w.parameters.authentication, w.parameters.responseMode, w.parameters.options.allowedOrigins])) === JSON.stringify(v8.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook').map((w) => [w.name, w.parameters.path, w.parameters.authentication, w.parameters.responseMode, w.parameters.options.allowedOrigins])), 'the five webhooks are those of v8 (same paths, JWT, response modes and origins: v8.1 dual origin kept); v9 adds no endpoint');
+    ok(wh.every((w) => originOk(w.parameters.options.allowedOrigins)), 'every webhook carries the app origin');
+    // Gemini call: pinned model, inline data only in the HTTP body, no automatic retry (a retry would bill twice), 280 s, the run goes on after an error so the settle node can book it
+    const cg = by.get('Audio - Call Gemini');
+    ok(/models\/gemini-3\.5-flash-lite:generateContent/.test(cg.parameters.url) && !cg.retryOnFail && !cg.maxTries && cg.onError === 'continueRegularOutput' && cg.parameters.options.timeout === 280000 && /Audio - Build Request/.test(cg.parameters.jsonBody) && /geminiPayload/.test(cg.parameters.jsonBody), 'Audio - Call Gemini: pinned gemini-3.5-flash-lite, no retryOnFail, 280 s, fail soft, body from Build Request');
+    ok(cg.parameters.options.response && cg.parameters.options.response.response.fullResponse === true && cg.parameters.options.response.response.neverError === true, 'Audio - Call Gemini: full response and never-error (Parse reads the status)');
+    ok(JSON.stringify(cg.credentials) === JSON.stringify(by.get('Call Gemini (Transcription, job)').credentials), 'Audio - Call Gemini: the Gemini credential of the other job calls');
+    ok(!by.get('Audio - Build Request').parameters.jsCode.includes('thinkingConfig') && by.get('Audio - Build Request').parameters.jsCode.includes("'audio-2026-12-a'"), 'Build Request: no thinkingConfig (the pinned model has none to set), prompt id audio-2026-12-a');
+    // no Redis body carries audio; the base64 never leaves the HTTP body
+    for (const n of wf.nodes) if (n.type === 'n8n-nodes-base.httpRequest' && /upstash\.io/.test(n.parameters.url || '')) ok(!/inline_data|inlineData|base64/i.test(n.parameters.jsonBody || ''), `${n.name}: no audio bytes in a Redis body`);
+    // Lua embedded verbatim; non-audio create still uses the v7 admit script
+    ok(body('Job - Audio Admit').includes(JSON.stringify(luaSrc('job9-admit.lua'))) && body('Job - Store Outcome').includes(JSON.stringify(luaSrc('job9-store.lua'))) && body('Job - Cancel').includes(JSON.stringify(luaSrc('job9-cancel.lua'))) && body('Job - Claim').includes(JSON.stringify(luaSrc('job9-claim.lua'))) && body('Audio - Budget Read').includes(JSON.stringify(luaSrc('audio9-budget.lua'))), 'the five Lua scripts are embedded verbatim (admit, store, cancel, claim, budget)');
+    ok(luaSrc('job9-admit.lua').includes('local function money()\n' + luaSrc('audio9-admit.lua') + '\nend'), 'job9-admit.lua embeds the tested audio9-admit.lua verbatim');
+    ok(body('Job - Admit') === v8by.get('Job - Admit').parameters.jsonBody, 'non-audio create: Job - Admit unchanged (job7-admit.lua)');
+    for (const f of ['job9-admit.lua', 'job9-store.lua', 'job9-cancel.lua', 'job9-claim.lua', 'audio9-budget.lua']) ok(!/cjson|redis\.call\('(EVAL|KEYS|FLUSH|SCAN)/i.test(luaSrc(f)), `${f}: no cjson / KEYS / SCAN / EVAL`);
+    // every new Redis call: time-out, and the Mark node has an expiry
+    for (const nm of ['Job - Audio Admit', 'Audio - Budget Read', 'Audio - Mark Gemini']) ok(by.get(nm).parameters.options.timeout === 5000 && /upstash\.io$/.test(by.get(nm).parameters.url), `${nm}: single-command Upstash POST, 5 s`);
+    ok(/KEEPTTL/.test(body('Audio - Mark Gemini')) && /KEYS\[1\]/.test(body('Audio - Mark Gemini')) && /"sth:jobx:" \+ String\(\$execution\.id\)/.test(body('Audio - Mark Gemini')) && !/HGET|HSET|sth:job:/.test(body('Audio - Mark Gemini')) && !by.get('Audio - Mark Gemini').onError, 'Audio - Mark Gemini: appends |1 to its own declared key sth:jobx:<execution> (KEEPTTL), and a failure stops the run (Gemini is not asked unmarked)');
+    ok(body('Job - Error Lookup') === v8by.get('Job - Error Lookup').parameters.jsonBody, 'Job - Error Lookup: the plain GET of v8 (no undeclared-key Lua)');
+    ok(/NX/.test(body('Audio - Alarm Once')) && /86400/.test(body('Audio - Alarm Once')) && by.get('Audio - Alarm Once').parameters.options.timeout === 5000 && by.get('Audio - Alarm Once').onError === 'continueRegularOutput', 'Audio - Alarm Once: SET NX EX 86400 per alarm name, fails open');
+    ok(by.get('Job - Audio Admit').onError === by.get('Job - Admit').onError, 'Job - Audio Admit fails like Job - Admit');
+    // hello, modes
+    const jr = by.get('Job - Read Request').parameters.jsCode;
+    ok(/const SERVER_V = 9;/.test(jr) && /audio_transcribe: \{ deadlineS: 600, cap: 1, bulk: true, audio: true \}/.test(jr) && /AUDIO_MAX_SEC = 1872/.test(jr) && /const JOB_CAP_TOTAL = 4;/.test(jr) && /const JOB_CAP_BULK = 2;/.test(jr), 'job gateway: v 9, audio_transcribe 600 s cap 1 bulk, 1,872 s largest chunk, caps as v8 (4 / 2)');
+    ok(/audiobudget/.test(jr) && /caps/.test(jr), 'job gateway knows the audiobudget op and caps.audio');
+    const rm = by.get('Route by Mode').parameters.rules.values.length, rmv8 = v8by.get('Route by Mode').parameters.rules.values.length;
+    ok(rm === rmv8 + 1 && by.get('Route by Mode').parameters.rules.values.slice(0, rmv8).every((r, i) => JSON.stringify(r) === JSON.stringify(v8by.get('Route by Mode').parameters.rules.values[i])), 'Route by Mode: the v8 rules unchanged, one rule added for audio_transcribe (the fallback output moves 14 -> 15)');
+    // every audio path out of Audio - Job? ends in a store or a sync reply, and nothing the audio branch writes to Redis carries bytes
+    ok(!wf.nodes.some((n) => /\bthrow\b/.test((n.parameters && n.parameters.jsCode) || '') && !v8by.has(n.name) && n.name !== 'Audio - Alarm'), 'only Audio - Alarm throws among the new nodes (after the answer was stored)');
+    for (const nm of ['Audio - Validate', 'Audio - Build Request', 'Audio - Parse', 'Audio - Settle', 'Audio - Direct Refuse', 'Audio - Budget Reply']) ok(!/require\(|process\.|fetch\(|new URL/.test(by.get(nm).parameters.jsCode.replace(/\/\/.*$/gm, '')) && !/typeof module/.test(by.get(nm).parameters.jsCode), `${nm}: library inlined, no require / process / fetch / module export`);
+    // v1..v8 are not touched
+    const repoDir = process.env.REPO_N8N || path.join(__dirname, '..');
+    if (fs.existsSync(repoDir)) for (const f of ['sth-workflow-v1-additive.json', 'sth-workflow-v2-enforce.json', 'sth-workflow-v3-studio.json', 'sth-workflow-v4-jobs.json', 'sth-workflow-v5-flashcards.json', 'sth-workflow-v6-quiz.json', 'sth-workflow-v7-bundle.json', 'sth-workflow-v8-bundle.json']) ok(fs.readFileSync(path.join(repoDir, f), 'utf8').split(',https://studenttools.jelliapps.com').join('') === fs.readFileSync(path.join(__dirname, f), 'utf8').split(',https://studenttools.jelliapps.com').join(''), `${f} is byte-identical to the committed copy (apart from the second origin)`);
+    ok(wf.id === v8.id && wf.name === v8.name && JSON.stringify(wf.tags) === JSON.stringify(v8.tags), 'same workflow id and name as v8 (an import replaces it)');
+  },
+});
 console.log(`\n${checks} checks, ${failures} failures`);
 process.exit(failures ? 1 : 0);

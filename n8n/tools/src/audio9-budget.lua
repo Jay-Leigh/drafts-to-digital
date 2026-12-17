@@ -1,0 +1,3 @@
+-- audiobudget (v9): ONE read-only call. KEYS 1 usage:<today>, 2 cfg:daily_units, 3 cfg:bulk_ratio, 4 cfg:audio_off, 5 cfg:audio_max_running, 6 sth:jobs:run:audio, 7 aud:rvz,
+-- 8 aud:sid:<sid>:<today>, 9 cfg:audio_sid_seconds, 10 cfg:jobs_max_running. ARGV 1 now (seconds: the ledger scores), 2 now (ms: the run set scores).
+return {redis.call('GET',KEYS[1]),redis.call('GET',KEYS[2]),redis.call('GET',KEYS[3]),redis.call('GET',KEYS[4]),redis.call('GET',KEYS[5]),redis.call('ZCOUNT',KEYS[6],'('..ARGV[2],'+inf'),redis.call('ZRANGEBYSCORE',KEYS[7],'('..ARGV[1],'+inf'),redis.call('GET',KEYS[8]),redis.call('GET',KEYS[9]),redis.call('GET',KEYS[10])}

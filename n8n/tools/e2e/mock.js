@@ -31,6 +31,7 @@ const log = [];
 let down = false;
 let geminiFail = 0, geminiFailCode = 503;
 let studioQueue = [], studioDefault = 'valid';
+let audioQueue = []; // v9 audio fixtures: /_audio?q=429,valid,... (default 'valid')
 const directiveCount = {};
 const now = () => Date.now();
 function get(k) { const e = store.get(k); if (!e) return null; if (e.exp && e.exp < now()) { store.delete(k); return null; } return e.v; }
@@ -84,6 +85,17 @@ const api = http.createServer(async (req, res) => {
   if (u.pathname.startsWith('/gemini')) {
     let b = null; try { b = JSON.parse(raw); } catch (e) {}
     log.push({ t: now(), gemini: u.pathname, body: b });
+    // v9 audio (inline MP3): never touches the Studio fixtures
+    if (b && JSON.stringify(b.contents || '').includes('audio/mpeg')) {
+      const fx = audioQueue.length ? audioQueue.shift() : 'valid';
+      const [name, arg] = fx.split(':');
+      const usage = { promptTokenCount: 38500, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: 38400 }, { modality: 'TEXT', tokenCount: 100 }], candidatesTokenCount: 3000, thoughtsTokenCount: 0 };
+      const good = { language: 'en', speakers: [{ id: 'A', description: 'calm' }], segments: [{ start: 0, end: 5, speaker: 'A', text: 'hello there', lang: 'en' }, { start: 6, end: 9, speaker: 'A', text: 'second part', lang: 'en' }] };
+      if (name === 'hang') await new Promise((r) => setTimeout(r, Number(arg || 3000)));
+      if (name === '429' || name === '503' || name === '500' || name === '400') return send(Number(name), { error: { message: 'mock ' + name } });
+      if (name === 'safety') return send(200, { candidates: [{ finishReason: 'SAFETY' }], usageMetadata: usage });
+      return send(200, { modelVersion: 'gemini-3.5-flash-lite', candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(good) }] } }], usageMetadata: usage });
+    }
     // Study Studio calls (JSON mode): fixtures from a queue set with /_studio?q=429,valid,... (default 'valid')
     if (b && b.generationConfig && b.generationConfig.responseMimeType === 'application/json') {
       const fx = studioQueue.length ? studioQueue.shift() : studioDefault;
@@ -226,6 +238,7 @@ const api = http.createServer(async (req, res) => {
     if (geminiFail > 0) { geminiFail--; return send(geminiFailCode, { error: { message: 'mock failure' } }); }
     return send(200, { candidates: [{ content: { parts: [{ text: 'MOCK GEMINI REPLY' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, thoughtsTokenCount: 25, totalTokenCount: 175 } });
   }
+  if (u.pathname === '/_audio') { audioQueue = (u.searchParams.get('q') || '').split(',').filter(Boolean); return send(200, { ok: true }); }
   if (u.pathname === '/_studio') { studioQueue = (u.searchParams.get('q') || '').split(',').filter(Boolean); studioDefault = u.searchParams.get('def') || 'valid'; return send(200, { ok: true }); }
   if (u.pathname === '/_gemini') { geminiFail = Number(u.searchParams.get('fail') || 0); geminiFailCode = Number(u.searchParams.get('code') || 503); return send(200, { ok: true }); }
   if (u.pathname === '/doh') { log.push({ t: now(), doh: u.searchParams.get('name') + ' ' + u.searchParams.get('type') }); return send(200, doh(u.searchParams.get('name'), u.searchParams.get('type'))); }
@@ -239,7 +252,7 @@ const api = http.createServer(async (req, res) => {
     }
     return send(200, { store: st, ttl, log });
   }
-  if (u.pathname === '/_reset') { await respCmd(['FLUSHALL']); for (const k of Object.keys(directiveCount)) delete directiveCount[k]; down = false; geminiFail = 0; studioQueue = []; studioDefault = 'valid'; log.length = 0; return send(200, { ok: true }); }
+  if (u.pathname === '/_reset') { await respCmd(['FLUSHALL']); for (const k of Object.keys(directiveCount)) delete directiveCount[k]; down = false; geminiFail = 0; studioQueue = []; studioDefault = 'valid'; audioQueue = []; log.length = 0; return send(200, { ok: true }); }
   if (u.pathname === '/_set') { await respCmd(['SET', u.searchParams.get('k'), u.searchParams.get('v')]); return send(200, { ok: true }); }
   if (u.pathname === '/_down') { down = u.searchParams.get('on') === '1'; return send(200, { ok: true }); }
   send(404, { error: 'nf' });
