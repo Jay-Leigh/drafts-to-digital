@@ -52,3 +52,24 @@ Suite 07 warns "privacy.html names sth_audio, which the page does not contain": 
 2. Rename the app's "Transcribe" button and labels to "Handwriting transcription" at the audio release (client change, separate small PR at release; the legal text already uses the new name). Open.
 3. The Drive sync row now names audio transcripts (separate hidden file per recording; the recording itself is not synced). Applied.
 4. Outside legal check of the recording-law sentence: owner confirmed it will be done; merge waits for it.
+
+## Addendum, legal PR 2 (17 Dec 2026): device-storage list and server retention
+Branch `claude/audio-legal-2`. Drafting support, not legal advice. `TERMS_VERSION` and the Effective dates are NOT changed (release step).
+
+### Changed
+- `privacy.html` (browser storage, section 14): names `sth_flag_audio` (a "1" switch for pre-release preview, no content, never sent) and lists the `sth_audio` key prefixes `rec:` record, `seg:` converted pieces (playback copy), `res:` raw answer per part, `tx:` transcript, `prep:` conversion-in-progress marker, `day` seconds sent today. States what Delete copy (pieces only, transcript stays) and Delete (record, pieces, raw answers, transcript, marker) remove; `day` holds no content and is replaced daily. Clears the suite 07 warning.
+- Server retention (`privacy.html` in short, data-table row, `#audio` step 3; `terms.html` section 10), from `docs/findings-n8n-local-audio.md` section 4: a temporary copy is kept while the job runs and deleted automatically, normally within about 15 minutes after the job ends (measured 13 to 14.5 min locally); after a server crash it can stay until the server's temporary storage is cleaned, no time promised. No "not kept / never stored" wording. 24 h result and 72 h state note were already present and are unchanged.
+- `tests/suites/07-legal.js`: the VERIFY-marker assertion now expects the Cloud Run marker; the retention regex expects "deletes it/that copy automatically, normally within about 15 minutes".
+
+### Markers
+- REMOVED: `VERIFY: n8n local test` (4 places: privacy in short, data row, `#audio` server step; terms section 10): the local findings settle the n8n behaviour. REPLACED by the kept marker below.
+- REMOVED: `VERIFY: suite 07 key scan after the P1a client build`: P1a is on main, the scan passes, every key is named.
+- KEPT (new text): `VERIFY: Cloud Run /tmp type and CPU throttling not yet checked` (privacy x3, terms x1). Owner `gcloud` access is not available, so the 15 minutes is a local figure; if `/tmp` is RAM or CPU is throttled between requests the time may be longer.
+- KEPT: `OWNER: outside legal check before merge` (privacy `#audio`, terms section 7); `VERIFY: payload carries no fileName or title`; `VERIFY: confirm no audio entry is written to sth-jobs-v1.json`; `VERIFY: counter lifetime ...` (two places); `VERIFY: final list of pinned libraries ...`.
+
+### For the owner
+- "About 15 minutes" rests on the local run only. If you prefer not to state a number until Cloud Run is checked, change it to "temporarily" (one phrase in four places; update the test regex).
+- Findings M5 (unauthenticated uploads leave temp files that n8n never deletes) is a security finding, not described in the legal text. If you decide to promise a bound for orphaned files, it needs the front gate and cleanup first.
+
+## Owner decision, 17 Dec 2026 (late)
+"About 15 minutes" kept. The error-reports paragraph of privacy.html no longer says files and text "are not kept there": it says no record of requests is saved, nothing is kept as stored data, and a temporary copy may be held while processing (deleted automatically, normally within about 15 minutes; after a crash until cleaned). Applies to every upload feature, not only audio.
